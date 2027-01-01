@@ -63,6 +63,7 @@ from forgel.layout import ProjectLayout  # noqa: E402
 from forgel.ledger import Ledger  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
+from run_resources import keep_run_marker  # noqa: E402
 import scenario_progress  # noqa: E402
 
 # The contract version this client speaks and supports. A client author reads
@@ -890,7 +891,7 @@ def _engine_environment(home: Path) -> dict[str, str]:
             "PYTHONIOENCODING": "utf-8",
         }
     )
-    return environment
+    return keep_run_marker(environment)
 
 
 _PID_RE = re.compile(r"pid (\d+)")
@@ -4728,7 +4729,7 @@ def _wrapper_command(
         "--",
         *child,
     ]
-    return argv, environment
+    return argv, keep_run_marker(environment)
 
 
 def scenario_progress_reaches_watchdog() -> dict[str, Any]:
@@ -7208,7 +7209,7 @@ def _sdk_probe_environment(
         environment["FORGEL_HOME"] = str(engine_home)
     if certificate is not None:
         environment["SSL_CERT_FILE"] = str(certificate)
-    return environment
+    return keep_run_marker(environment)
 
 
 class _SignalWatcher(threading.Thread):

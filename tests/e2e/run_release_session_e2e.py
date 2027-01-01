@@ -74,6 +74,7 @@ from forgel.ledger import Ledger  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.runtime_model import PROCESS  # noqa: E402
 from gate_report import tail  # noqa: E402
+from run_resources import keep_run_marker  # noqa: E402
 from tests.install_channel import DistributionChannel  # noqa: E402
 import scenario_progress  # noqa: E402
 
@@ -1046,7 +1047,7 @@ def _child_environment(home: Path) -> dict[str, str]:
             "PYTHONPATH": path,
         }
     )
-    return environment
+    return keep_run_marker(environment)
 
 
 def _start_say(
@@ -6451,7 +6452,7 @@ def _daemon_surface_environment(
             "PYTHONIOENCODING": "utf-8",
         }
     )
-    return values
+    return keep_run_marker(values)
 
 
 def _daemon_surface_client_root() -> Path:

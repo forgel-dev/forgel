@@ -55,6 +55,7 @@ from forgel.ledger import Ledger  # noqa: E402
 from forgel.program_manifest import set_entries  # noqa: E402
 from forgel.project_config import render_project_config  # noqa: E402
 from forgel.projects import create_project  # noqa: E402
+from run_resources import keep_run_marker  # noqa: E402
 import scenario_progress  # noqa: E402
 
 CLASSIFY_MARKER = "You classify the owner's message"
@@ -310,7 +311,7 @@ class Engine:
                 "PYTHONPATH": path,
             }
         )
-        self.environment = environment
+        self.environment = keep_run_marker(environment)
         self._master: int | None = None
         self._terminal_name = ""
         self._terminal_attached = False
@@ -583,6 +584,7 @@ def _history(home: Path) -> list[dict[str, Any]]:
         if not key.startswith(("FORGEL_", "GITHUB_"))
     }
     environment["PYTHONPATH"] = str(ROOT / "src")
+    keep_run_marker(environment)
     completed = subprocess.run(
         [
             sys.executable,

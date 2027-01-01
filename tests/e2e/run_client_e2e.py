@@ -55,6 +55,7 @@ from client_path import (  # noqa: E402
     write_engine_wrapper,
 )
 from gate_report import add, tail  # noqa: E402
+from run_resources import keep_run_marker  # noqa: E402
 import scenario_progress  # noqa: E402
 
 BRIEF = "A tiny local fixture used to test the engine and the client together."
@@ -277,6 +278,7 @@ def run_gate(checks: list[tuple[str, bool, str]]) -> None:
                 "PYTHONIOENCODING": "utf-8",
             }
         )
+        keep_run_marker(env)
         Path(env["HOME"]).mkdir(parents=True, exist_ok=True)
         client_env = dict(env, FORGEL_E2E_CALLS_LOG=str(calls_log))
         before_daemon = daemon_pids(home)

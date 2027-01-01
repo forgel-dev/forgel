@@ -21,6 +21,7 @@ a host process, from an installed package and inside a project sandbox.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shlex
@@ -32,7 +33,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, MutableMapping, Sequence
 
 EVENT_PREFIX = "FORGEL_TEST_EVENT "
 UNITTEST_EVENT_PREFIX = "FORGEL_RUNNER_EVENT "
@@ -771,38 +772,610 @@ def sandbox_argv(
 
 
 # --------------------------------------------------------------------------
+# Run containment: process markers, run registry and reaping
+# --------------------------------------------------------------------------
+
+RUN_MARKER_ENV = "FORGEL_RUN_MARKER"
+RUN_TEMP_PREFIX = "fr-"
+RUN_REGISTRY_NAME = "forgel-runs"
+
+
+def new_marker() -> str:
+    """A fresh token that identifies the processes of one run."""
+
+    return "fr%d-%s" % (os.getpid(), os.urandom(8).hex())
+
+
+def split_markers(value: object) -> list[str]:
+    if value is None:
+        return []
+    return [item.strip() for item in str(value).split(",") if item.strip()]
+
+
+def markers_with(token: str, inherited: object = None) -> str:
+    """A marker list with this run's token first and inherited ones kept."""
+
+    items = [str(token)] if token else []
+    for item in split_markers(inherited):
+        if item not in items:
+            items.append(item)
+    return ",".join(items)
+
+
+def add_marker(environment: MutableMapping[str, str], token: str) -> str:
+    """Put a run marker into a child environment, keeping inherited ones.
+
+    A descendant carries the marker in its own environment even when it leaves
+    the run's process group or session, so cleanup finds it without depending
+    on the process tree.
+    """
+
+    items = [str(token)] if token else []
+    for source in (
+        environment.get(RUN_MARKER_ENV),
+        os.environ.get(RUN_MARKER_ENV),
+    ):
+        for item in split_markers(source):
+            if item not in items:
+                items.append(item)
+    value = ",".join(items)
+    environment[RUN_MARKER_ENV] = value
+    return value
+
+
+def _proc_fields(pid: int) -> tuple[int, str]:
+    try:
+        raw = Path(f"/proc/{pid}/stat").read_text(
+            encoding="utf-8", errors="replace"
+        )
+    except OSError:
+        return -1, ""
+    close = raw.rfind(")")
+    if close < 0:
+        return -1, ""
+    rest = raw[close + 2:].split()
+    if len(rest) < 2:
+        return -1, ""
+    parent = int(rest[1]) if rest[1].isdigit() else 0
+    return parent, rest[0]
+
+
+def _plain_env() -> dict[str, str]:
+    """This process's environment without a run marker for helper programs."""
+
+    environment = dict(os.environ)
+    environment.pop(RUN_MARKER_ENV, None)
+    return environment
+
+
+def _process_table() -> list[tuple[int, int, str, str]]:
+    """Every process this user can read as (pid, parent, state, command)."""
+
+    if Path("/proc").is_dir():
+        rows: list[tuple[int, int, str, str]] = []
+        try:
+            names = os.listdir("/proc")
+        except OSError:
+            return rows
+        for name in names:
+            if not name.isdigit():
+                continue
+            pid = int(name)
+            parent, state = _proc_fields(pid)
+            if parent < 0:
+                continue
+            try:
+                command = (
+                    Path(f"/proc/{pid}/cmdline")
+                    .read_bytes()
+                    .replace(b"\0", b" ")
+                    .decode("utf-8", "replace")
+                )
+            except OSError:
+                command = ""
+            rows.append((pid, parent, state, command))
+        return rows
+    try:
+        completed = subprocess.run(
+            ["ps", "eww", "-axo", "pid=,ppid=,stat=,command="],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+            env=_plain_env(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    rows = []
+    for line in completed.stdout.splitlines():
+        parts = line.strip().split(None, 3)
+        if len(parts) < 4:
+            continue
+        try:
+            pid = int(parts[0])
+            parent = int(parts[1])
+        except ValueError:
+            continue
+        rows.append((pid, parent, parts[2], parts[3]))
+    return rows
+
+
+def _ps_command_matches(command: str, wanted: set[str]) -> bool:
+    needle = RUN_MARKER_ENV + "="
+    index = command.find(needle)
+    while index != -1:
+        rest = command[index + len(needle):]
+        value = rest.split(None, 1)[0] if rest else ""
+        if wanted.intersection(split_markers(value)):
+            return True
+        index = command.find(needle, index + 1)
+    return False
+
+
+def marked_pids(markers: Sequence[str]) -> list[int]:
+    """Live processes whose environment carries any of these run markers."""
+
+    wanted = {str(item) for item in markers if str(item)}
+    if not wanted:
+        return []
+    current = os.getpid()
+    found: list[int] = []
+    if Path("/proc").is_dir():
+        try:
+            names = os.listdir("/proc")
+        except OSError:
+            return found
+        prefix = (RUN_MARKER_ENV + "=").encode("utf-8")
+        for name in names:
+            if not name.isdigit():
+                continue
+            pid = int(name)
+            if pid == current:
+                continue
+            _parent, state = _proc_fields(pid)
+            if not state or state.startswith("Z"):
+                continue
+            try:
+                raw = Path(f"/proc/{pid}/environ").read_bytes()
+            except OSError:
+                continue
+            values: set[str] = set()
+            for item in raw.split(b"\0"):
+                if item.startswith(prefix):
+                    text = item[len(prefix):].decode("utf-8", "replace")
+                    values.update(split_markers(text))
+            if wanted.intersection(values):
+                found.append(pid)
+        return found
+    for pid, _parent, state, command in _process_table():
+        if pid == current or state.startswith("Z"):
+            continue
+        if RUN_MARKER_ENV not in command:
+            continue
+        if _ps_command_matches(command, wanted):
+            found.append(pid)
+    return found
+
+
+def _self_and_ancestors() -> set[int]:
+    parents = {
+        pid: parent for pid, parent, _state, _command in _process_table()
+    }
+    current = os.getpid()
+    excluded = {current}
+    while current > 1:
+        parent = parents.get(current, 0)
+        if parent <= 1 or parent in excluded:
+            break
+        excluded.add(parent)
+        current = parent
+    return excluded
+
+
+def terminate_marked(
+    markers: Sequence[str],
+    grace: float = 0.5,
+    attempts: int = 40,
+) -> list[int]:
+    """End every process that carries a run marker, detached or not.
+
+    SIGTERM is asked first and SIGKILL follows for anything still there, so a
+    descendant that ignores the request still ends. The escalation is part of
+    cleanup: it never fails a run and never raises.
+    """
+
+    wanted = [str(item) for item in markers if str(item)]
+    if not wanted:
+        return []
+    try:
+        excluded = _self_and_ancestors()
+    except Exception:  # noqa: BLE001 - cleanup never fails a run
+        excluded = {os.getpid()}
+
+    def alive() -> list[int]:
+        try:
+            return [
+                pid for pid in marked_pids(wanted) if pid not in excluded
+            ]
+        except Exception:  # noqa: BLE001 - cleanup never fails a run
+            return []
+
+    remaining = alive()
+    if not remaining:
+        return []
+    for pid in remaining:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    wait_until = time.monotonic() + max(0.0, float(grace))
+    while time.monotonic() < wait_until:
+        remaining = alive()
+        if not remaining:
+            return []
+        time.sleep(0.05)
+    for _ in range(max(1, int(attempts))):
+        remaining = alive()
+        if not remaining:
+            return []
+        for pid in remaining:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        time.sleep(0.05)
+    return alive()
+
+
+def workspace_root(cwd: str | Path | None = None) -> str:
+    """The repository root a run works in, or the working directory itself."""
+
+    try:
+        current = Path(cwd or os.getcwd()).expanduser().resolve()
+    except OSError:
+        return str(cwd or ".")
+    for candidate in (current, *current.parents):
+        try:
+            if (candidate / ".git").exists() or (
+                candidate / ".forgelpaths"
+            ).is_file():
+                return str(candidate)
+        except OSError:
+            continue
+    return str(current)
+
+
+def _registry_base() -> Path:
+    try:
+        temp = Path(tempfile.gettempdir()).resolve()
+    except OSError:
+        temp = Path(tempfile.gettempdir())
+    return temp / RUN_REGISTRY_NAME
+
+
+def registry_dir(workspace: str | None = None) -> Path:
+    base = str(workspace or workspace_root())
+    try:
+        base = str(Path(base).expanduser().resolve())
+    except OSError:
+        pass
+    digest = hashlib.sha256(base.encode("utf-8")).hexdigest()[:16]
+    return _registry_base() / digest
+
+
+def process_start_signature(pid: int) -> str:
+    """A value that changes when a process id is reused by another process."""
+
+    if Path("/proc").is_dir():
+        try:
+            raw = Path(f"/proc/{pid}/stat").read_text(
+                encoding="utf-8", errors="replace"
+            )
+        except OSError:
+            return ""
+        close = raw.rfind(")")
+        if close < 0:
+            return ""
+        fields = raw[close + 2:].split()
+        return fields[19] if len(fields) > 19 else ""
+    try:
+        completed = subprocess.run(
+            ["ps", "-o", "lstart=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+            env=_plain_env(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return completed.stdout.strip()
+
+
+def _owner_alive(pid: int, start: str) -> bool:
+    if pid <= 1:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    except OSError:
+        return False
+    if not start:
+        return True
+    current = process_start_signature(pid)
+    return bool(current) and current == start
+
+
+def register_run(
+    token: str,
+    temp_root: str | Path | None = None,
+    workspace: str | None = None,
+) -> Path | None:
+    """Record a running run and what it owns so a later run can reap it."""
+
+    try:
+        directory = registry_dir(workspace)
+        directory.mkdir(parents=True, exist_ok=True)
+        record = {
+            "marker": str(token),
+            "owner_pid": os.getpid(),
+            "owner_start": process_start_signature(os.getpid()),
+            "temp_root": str(temp_root) if temp_root is not None else "",
+            "workspace": str(workspace or workspace_root()),
+        }
+        path = directory / f"{token}.json"
+        temporary = directory / f"{token}.json.tmp"
+        temporary.write_text(json.dumps(record), encoding="utf-8")
+        os.replace(temporary, path)
+        return path
+    except Exception:  # noqa: BLE001 - registration never fails a run
+        return None
+
+
+def _prune_registry(workspace: str | None = None) -> None:
+    try:
+        directory = registry_dir(workspace)
+        for candidate in (directory, directory.parent):
+            try:
+                candidate.rmdir()
+            except OSError:
+                break
+    except Exception:  # noqa: BLE001 - pruning never fails a run
+        pass
+
+
+def unregister_run(token: str, workspace: str | None = None) -> None:
+    try:
+        path = registry_dir(workspace) / f"{token}.json"
+        path.unlink()
+    except OSError:
+        pass
+    _prune_registry(workspace)
+
+
+def _remove_tree(path: Path) -> bool:
+    if not path.exists():
+        return True
+
+    def retry(function: Any, target: str, _error: Any) -> None:
+        try:
+            os.chmod(target, 0o700)
+            function(target)
+        except OSError:
+            pass
+
+    try:
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(path, onexc=retry)
+        else:
+            shutil.rmtree(path, onerror=retry)
+        if path.exists():
+            shutil.rmtree(path, ignore_errors=True)
+    except Exception:  # noqa: BLE001 - cleanup never fails a run
+        return False
+    return not path.exists()
+
+
+def _share_existing_tokenizer_cache(run_root: Path) -> None:
+    """Keep a shared tokenizer cache that already exists visible to the run.
+
+    The tokenizer resolves its encoding under the system temporary directory.
+    A run that works in a private temporary root would lose a cache that was
+    already present there, and an offline run cannot download it again. The
+    existing shared cache is linked in; the link is removed with the run root.
+    """
+
+    try:
+        shared = Path(tempfile.gettempdir()).resolve() / "data-gym-cache"
+        if not shared.is_dir():
+            return
+        link = run_root / shared.name
+        if not link.exists():
+            link.symlink_to(shared, target_is_directory=True)
+    except OSError:
+        pass
+
+
+def _remove_run_root(raw: str) -> bool:
+    if not raw:
+        return True
+    try:
+        resolved = Path(raw).resolve()
+        temp = Path(tempfile.gettempdir()).resolve()
+    except OSError:
+        return False
+    if resolved == temp or temp not in resolved.parents:
+        return False
+    if not resolved.name.startswith(RUN_TEMP_PREFIX):
+        return False
+    return _remove_tree(resolved)
+
+
+def _reap_record(
+    record_path: Path, *, workspace_gone: bool = False
+) -> str | None:
+    """Reap one run record; a record of a live run is left untouched."""
+
+    try:
+        data = json.loads(record_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        try:
+            record_path.unlink()
+        except OSError:
+            pass
+        return None
+    if not isinstance(data, dict):
+        try:
+            record_path.unlink()
+        except OSError:
+            pass
+        return None
+    try:
+        owner_pid = int(data.get("owner_pid") or 0)
+    except (TypeError, ValueError):
+        owner_pid = 0
+    owner_start = str(data.get("owner_start") or "")
+    try:
+        if _owner_alive(owner_pid, owner_start):
+            return None
+    except Exception:  # noqa: BLE001 - a live run is never touched
+        return None
+    if workspace_gone:
+        recorded = str(data.get("workspace") or "")
+        if not recorded:
+            return None
+        try:
+            if Path(recorded).exists():
+                return None
+        except OSError:
+            return None
+    marker = str(data.get("marker") or "")
+    if marker:
+        try:
+            terminate_marked([marker])
+        except Exception:  # noqa: BLE001 - reaping never fails a run
+            pass
+    removed = _remove_run_root(str(data.get("temp_root") or ""))
+    if not removed:
+        return None
+    try:
+        record_path.unlink()
+    except OSError:
+        return None
+    return marker or None
+
+
+def _reap_deleted_workspaces(own: Path) -> None:
+    """Reap leftovers of aborted runs whose workspace directory is gone."""
+
+    base = _registry_base()
+    try:
+        directories = [
+            path
+            for path in base.iterdir()
+            if path.is_dir() and path != own
+        ]
+    except OSError:
+        return
+    for directory in directories:
+        try:
+            records = sorted(directory.glob("*.json"))
+        except OSError:
+            continue
+        for record_path in records:
+            try:
+                _reap_record(record_path, workspace_gone=True)
+            except Exception:  # noqa: BLE001 - reaping never fails a run
+                pass
+        try:
+            directory.rmdir()
+        except OSError:
+            pass
+
+
+def reap_stale_runs(workspace: str | None = None) -> list[str]:
+    """Reap what earlier runs that no longer run left behind.
+
+    A record whose owner process still runs is left alone, together with its
+    processes and its temporary root. Every other record's marked processes are
+    ended, its temporary root is removed and its record is dropped, so a second
+    pass right after finds nothing left to reap. Reaping never raises and never
+    changes the outcome of a running run.
+    """
+
+    reaped: list[str] = []
+    try:
+        directory = registry_dir(workspace)
+    except Exception:  # noqa: BLE001 - reaping never fails a run
+        return reaped
+    if directory.is_dir():
+        try:
+            records = sorted(directory.glob("*.json"))
+        except Exception:  # noqa: BLE001 - reaping never fails a run
+            records = []
+        for record_path in records:
+            try:
+                marker = _reap_record(record_path)
+            except Exception:  # noqa: BLE001 - reaping never fails a run
+                marker = None
+            if marker:
+                reaped.append(marker)
+    try:
+        _reap_deleted_workspaces(directory)
+    except Exception:  # noqa: BLE001 - reaping never fails a run
+        pass
+    _prune_registry(workspace)
+    return reaped
+
+
+# --------------------------------------------------------------------------
 # Running one wrapped test command
 # --------------------------------------------------------------------------
 
 
-def _terminate(proc: subprocess.Popen[Any], grace: float = 5.0) -> None:
-    """Stop the child's whole process group; nothing it started stays alive."""
+def _terminate(
+    proc: subprocess.Popen[Any],
+    grace: float = 5.0,
+    marker: str | None = None,
+) -> None:
+    """Stop the child and everything it started; nothing stays alive."""
 
-    if proc.poll() is not None:
+    if proc.poll() is None:
+        try:
+            if hasattr(os, "killpg"):
+                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+            else:
+                proc.terminate()
+        except (OSError, ProcessLookupError):
+            pass
+        if marker:
+            terminate_marked([marker])
+        try:
+            proc.wait(timeout=grace)
+            if marker:
+                terminate_marked([marker])
+            return
+        except subprocess.TimeoutExpired:
+            pass
+        try:
+            if hasattr(os, "killpg"):
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            else:
+                proc.kill()
+        except (OSError, ProcessLookupError):
+            pass
+        if marker:
+            terminate_marked([marker])
+        try:
+            proc.wait(timeout=grace)
+        except subprocess.TimeoutExpired:
+            pass
         return
-    try:
-        if hasattr(os, "killpg"):
-            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-        else:
-            proc.terminate()
-    except (OSError, ProcessLookupError):
-        return
-    try:
-        proc.wait(timeout=grace)
-        return
-    except subprocess.TimeoutExpired:
-        pass
-    try:
-        if hasattr(os, "killpg"):
-            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-        else:
-            proc.kill()
-    except (OSError, ProcessLookupError):
-        pass
-    try:
-        proc.wait(timeout=grace)
-    except subprocess.TimeoutExpired:
-        pass
+    if marker:
+        terminate_marked([marker])
 
 
 def _pump(stream: Any, target: Any) -> None:
@@ -910,11 +1483,29 @@ def run_wrapped(
     outcome = STATUS_PASSED
     timed_out = False
     cancelled_signal = 0
-    guard_root = Path(tempfile.mkdtemp(prefix="forgel-test-guard-"))
-    (guard_root / "sitecustomize.py").write_text(
-        EXTERNAL_GUARD_SOURCE, encoding="utf-8"
-    )
+    run_token = new_marker()
+    workspace = workspace_root()
+    try:
+        reap_stale_runs(workspace)
+    except Exception:  # noqa: BLE001 - reaping never fails a run
+        pass
+    run_root = Path(tempfile.mkdtemp(prefix=RUN_TEMP_PREFIX))
+    guard_root = run_root / "guard"
+    _share_existing_tokenizer_cache(run_root)
+    try:
+        guard_root.mkdir(parents=True, exist_ok=True)
+        (guard_root / "sitecustomize.py").write_text(
+            EXTERNAL_GUARD_SOURCE, encoding="utf-8"
+        )
+    except OSError:
+        _remove_tree(run_root)
+        raise
     child_env = dict(os.environ)
+    child_env["TMPDIR"] = str(run_root)
+    child_env["TMP"] = str(run_root)
+    child_env["TEMP"] = str(run_root)
+    add_marker(child_env, run_token)
+    register_run(run_token, temp_root=run_root, workspace=workspace)
     current_pythonpath = child_env.get("PYTHONPATH", "")
     parts = [
         item for item in current_pythonpath.split(os.pathsep) if item
@@ -999,12 +1590,14 @@ def run_wrapped(
                 break
             if proc.poll() is not None:
                 break
+        if not timed_out and not cancelled_signal and stop.is_set():
+            cancelled_signal = pending_cancel.get("signal", signal.SIGINT)
         if timed_out or cancelled_signal:
-            _terminate(proc)
+            _terminate(proc, marker=run_token)
         try:
             returncode = proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
-            _terminate(proc)
+            _terminate(proc, marker=run_token)
             returncode = proc.wait()
         for thread in readers:
             thread.join(timeout=2)
@@ -1014,7 +1607,21 @@ def run_wrapped(
                 signal.signal(signum, handler)
             except (ValueError, OSError):
                 pass
-        shutil.rmtree(guard_root, ignore_errors=True)
+        try:
+            if proc is not None and proc.poll() is None:
+                _terminate(proc, marker=run_token)
+            else:
+                terminate_marked([run_token])
+        except Exception:  # noqa: BLE001 - cleanup never fails a run
+            pass
+        removed = _remove_tree(run_root)
+        leftover = True
+        try:
+            leftover = bool(marked_pids([run_token]))
+        except Exception:  # noqa: BLE001 - cleanup never fails a run
+            pass
+        if removed and not leftover:
+            unregister_run(run_token, workspace=workspace)
 
     now = time.monotonic()
     terminated = bool(

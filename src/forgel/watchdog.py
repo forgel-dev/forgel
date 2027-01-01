@@ -1194,6 +1194,10 @@ def diagnoser_for_home(
 # --------------------------------------------------------------------------
 
 
+_ACTIVE_CAPTURES: list[Any] = []
+_ACTIVE_CAPTURES_LOCK = threading.Lock()
+
+
 class _Capture:
     """Collect a command's complete output for the caller and for the judge.
 
@@ -1214,6 +1218,8 @@ class _Capture:
         os.close(handle)
         self.log = Path(name)
         self.stream = self.log.open("w", encoding="utf-8", errors="replace")
+        with _ACTIVE_CAPTURES_LOCK:
+            _ACTIVE_CAPTURES.append(self)
 
     def append(self, text: str) -> None:
         if not text:
@@ -1252,34 +1258,69 @@ class _Capture:
             self.log.unlink()
         except OSError:
             pass
+        with _ACTIVE_CAPTURES_LOCK:
+            try:
+                _ACTIVE_CAPTURES.remove(self)
+            except ValueError:
+                pass
 
 
-def _stop(proc: subprocess.Popen[str], grace: float = 5.0) -> None:
-    if proc.poll() is not None:
+def cleanup_temp_files() -> None:
+    """Close and remove every capture log the watchdog still holds."""
+
+    with _ACTIVE_CAPTURES_LOCK:
+        captures = list(_ACTIVE_CAPTURES)
+    for capture in captures:
+        try:
+            capture.close()
+        except Exception:  # noqa: BLE001 - cleanup never fails a run
+            pass
+        try:
+            capture.remove()
+        except Exception:  # noqa: BLE001 - cleanup never fails a run
+            pass
+
+
+def _stop(
+    proc: subprocess.Popen[str],
+    grace: float = 5.0,
+    marker: str | None = None,
+) -> None:
+    """Stop the command, its process group and its marked descendants."""
+
+    if proc.poll() is None:
+        try:
+            if hasattr(os, "killpg"):
+                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+            else:
+                proc.terminate()
+        except (OSError, ProcessLookupError):
+            pass
+        if marker:
+            test_wrapper.terminate_marked([marker])
+        try:
+            proc.wait(timeout=grace)
+            if marker:
+                test_wrapper.terminate_marked([marker])
+            return
+        except subprocess.TimeoutExpired:
+            pass
+        try:
+            if hasattr(os, "killpg"):
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            else:
+                proc.kill()
+        except (OSError, ProcessLookupError):
+            pass
+        if marker:
+            test_wrapper.terminate_marked([marker])
+        try:
+            proc.wait(timeout=grace)
+        except subprocess.TimeoutExpired:
+            pass
         return
-    try:
-        if hasattr(os, "killpg"):
-            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-        else:
-            proc.terminate()
-    except (OSError, ProcessLookupError):
-        return
-    try:
-        proc.wait(timeout=grace)
-        return
-    except subprocess.TimeoutExpired:
-        pass
-    try:
-        if hasattr(os, "killpg"):
-            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-        else:
-            proc.kill()
-    except (OSError, ProcessLookupError):
-        pass
-    try:
-        proc.wait(timeout=grace)
-    except subprocess.TimeoutExpired:
-        pass
+    if marker:
+        test_wrapper.terminate_marked([marker])
 
 
 def run_command(
@@ -1305,11 +1346,14 @@ def run_command(
     from . import preemption
 
     preemption.checkpoint()
+    command_marker = test_wrapper.new_marker()
+    child_env = dict(env) if env is not None else dict(os.environ)
+    test_wrapper.add_marker(child_env, command_marker)
     try:
         proc = subprocess.Popen(
             list(argv),
             cwd=str(cwd),
-            env=dict(env) if env is not None else None,
+            env=child_env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             bufsize=0,
@@ -1324,6 +1368,7 @@ def run_command(
         log,
         command=shlex.join([str(item) for item in argv]),
         preserve=preserve,
+        marker=command_marker,
     )
     # The command is one step of the work: a waiting owner message is taken
     # up once it finishes and before the next step starts.
@@ -1338,6 +1383,7 @@ def watch_process(
     log: Callable[[str], None] | None = None,
     command: str = "",
     preserve: command_output.CommandOutputStore | None = None,
+    marker: str | None = None,
 ) -> tuple[int, str]:
     """Watch an already started process until it ends or the judge stops it."""
 
@@ -1445,7 +1491,7 @@ def watch_process(
                     if finished is not None:
                         code = finished
                         break
-                    _stop(proc)
+                    _stop(proc, marker=marker)
                     reader.join(timeout=5)
                     reason = _judge_unavailable_reason(no_answer)
                     if log is not None:
@@ -1501,7 +1547,7 @@ def watch_process(
                     )
                 )
             if verdict.hung:
-                _stop(proc)
+                _stop(proc, marker=marker)
                 reader.join(timeout=5)
                 diagnostic = {
                     "reason": verdict.reason or "no reason given",
@@ -1529,6 +1575,11 @@ def watch_process(
         keep_output(code)
         return code, capture.text()
     finally:
+        try:
+            if marker and proc.poll() is None:
+                _stop(proc, marker=marker)
+        except Exception:  # noqa: BLE001 - cleanup never fails a run
+            pass
         observer.stop()
         try:
             if proc.stdout is not None:

@@ -133,6 +133,7 @@ from client_path import (  # noqa: E402
     write_engine_wrapper,
 )
 from gate_report import add, tail  # noqa: E402
+from run_resources import keep_run_marker  # noqa: E402
 import scenario_progress  # noqa: E402
 from terminal_driver import (  # noqa: E402
     ACTION_TARGET_LABEL,
@@ -2637,7 +2638,7 @@ def environment(home: Path, engine: Path, launcher: Path) -> dict[str, str]:
         }
     )
     Path(values["HOME"]).mkdir(parents=True, exist_ok=True)
-    return values
+    return keep_run_marker(values)
 
 
 def engine_wrapper(home: Path) -> Path:

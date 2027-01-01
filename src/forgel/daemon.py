@@ -33,6 +33,7 @@ from . import (
     selection as release_selection,
     specs,
     tasks,
+    test_wrapper,
 )
 from . import session as session_store
 from .artifacts import write_text
@@ -2883,6 +2884,11 @@ def _run_daemon(
     server: Any = None
     stopped_by_signal = False
     network_access = False
+    run_marker = test_wrapper.new_marker()
+    previous_marker = os.environ.get(test_wrapper.RUN_MARKER_ENV)
+    os.environ[test_wrapper.RUN_MARKER_ENV] = test_wrapper.markers_with(
+        run_marker, previous_marker
+    )
     try:
         try:
             close_stale_activity(ledger, log)
@@ -2988,7 +2994,7 @@ def _run_daemon(
         log("[daemon] stopped")
         return cycles
     finally:
-        from . import activity
+        from . import activity, watchdog
 
         try:
             # The worker threads stop with the process; an action one of them
@@ -2996,6 +3002,24 @@ def _run_daemon(
             activity.close_open()
         except Exception:  # noqa: BLE001 - stopping never fails on a report
             pass
+        try:
+            # Every process a task started, detached or not, ends with the
+            # daemon that owned it; the stop still reports success.
+            test_wrapper.terminate_marked([run_marker], grace=2.0)
+        except Exception:  # noqa: BLE001 - stopping never fails on cleanup
+            pass
+        try:
+            watchdog.cleanup_temp_files()
+        except Exception:  # noqa: BLE001 - stopping never fails on cleanup
+            pass
+        try:
+            test_wrapper.terminate_marked([run_marker], grace=0.2)
+        except Exception:  # noqa: BLE001 - stopping never fails on cleanup
+            pass
+        if previous_marker is None:
+            os.environ.pop(test_wrapper.RUN_MARKER_ENV, None)
+        else:
+            os.environ[test_wrapper.RUN_MARKER_ENV] = previous_marker
         for signum, handler in previous.items():
             signal.signal(signum, handler)
         release_daemon(ledger, lease, delete_lock=not stopped_by_signal)
