@@ -105,7 +105,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -118,6 +118,10 @@
     {
       "status": "done",
       "at": "2027-01-02T01:14:37+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2027-01-02T01:14:38+00:00"
     }
   ],
   "created_at": "2027-01-01T22:15:28+00:00",
@@ -273,6 +277,380 @@
       ]
     },
     "failure": {},
-    "report": "docs/program/agent/20270101221527_show-only-the-settings-the-engine-report.md"
+    "report": "docs/program/agent/20270101221527_show-only-the-settings-the-engine-report.md",
+    "qa": {
+      "status": "pass",
+      "runtime": "local + environment.yaml",
+      "report": "docs/program/agent/20270101221527_show-only-the-settings-the-engine-report.qa.md",
+      "commands": [
+        {
+          "command": "env FORGEL_E2E_SCENARIOS=configuration_lifecycle python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness"
+        },
+        {
+          "command": "python3 -m unittest tests.test_unconfigured tests.test_config",
+          "exit_code": 0,
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code"
+        }
+      ],
+      "checks": [
+        {
+          "criterion": "environment e2e",
+          "command": "env FORGEL_E2E_SCENARIOS=configuration_lifecycle python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "e2e",
+          "repo": "",
+          "workdir": "/Users/okalistratov/Documents/sites/metaharness",
+          "output": "",
+          "failure": ""
+        },
+        {
+          "criterion": "task test command",
+          "command": "python3 -m unittest tests.test_unconfigured tests.test_config",
+          "exit_code": 0,
+          "verdict": "pass",
+          "scope": "task",
+          "repo": "code",
+          "workdir": "/Users/okalistratov/Documents/sites/code",
+          "output": "",
+          "failure": ""
+        }
+      ],
+      "review_required": false,
+      "failure_kind": ""
+    },
+    "review": {
+      "status": "pass",
+      "summary": "The change makes the client's unconfigured state agree with the engine's own configuration report. `forgel_code/config.py` reads each requirement entry's satisfaction state and drops entries the engine marks satisfied (the engine's `settings-state` answers `requirements` as `{key, satisfied, source, secret}` dicts, which the new `_entry_satisfaction` reads directly, while the engine's envelope `text` continues to reach the session verbatim), so only settings the report marks missing or unusable are named. The unconfigured wording in `forgel_code/interactive.py` drops the blanket \"the model endpoint and model name have defaults or stored values\" clause from the templates used whenever the report names settings as missing, so no message about a setting the report marks missing or unusable claims a default or stored value; the phrase survives only where the report names exactly the model key, which by construction means the report marks no other required setting missing. The engine stand-in in `tests/settings_engine.py` now reports every required setting with its own `satisfied` flag, so its fresh report is mixed, and `tests/test_unconfigured.py` covers the mixed report at report level and through session-level notice, free-text and command messages, plus the no-missing and several-missing reports and the absence of default/stored-value claims. README.md and docs/engine-contract.md describe the delivered behaviour accurately; no test was deleted or weakened, no test reads documentation, and no duration or retry limit was introduced. Non-blocking cosmetic note: the Spanish notice template now reads \"Comandos disponibles : /config…\" with a stray space before the colon; punctuation only, no requirement affected.",
+      "requirements": [
+        {
+          "requirement": "R1. Whenever the client states that the engine is not configured, the settings it names as missing or unusable are exactly the settings the running engine's own configuration report marks as missing or unusable in that report.",
+          "verdict": "pass",
+          "note": "configuration_report() keeps the report's `missing` list and adds a requirement entry's key only when the entry is not marked satisfied; the engine's entry shape (key/satisfied/source/secret) is read by _entry_satisfaction, so a satisfied entry no longer becomes a named missing setting."
+        },
+        {
+          "requirement": "R2. A setting the engine's report marks as satisfied is never presented by the client as missing or unusable, in any language the session speaks and in any message the client shows about the unconfigured state.",
+          "verdict": "pass",
+          "note": "All four languages build the three unconfigured texts from the same missing/requirements tuples; only names the report marks unsatisfied are interpolated, and satisfied entries contribute neither a name nor an explanation."
+        },
+        {
+          "requirement": "R3. The client never invents a missing setting and never derives a missing setting from one the engine reports as satisfied: when the engine's report marks no setting as missing or unusable the client names none of its own, and when it marks some the client names those and nothing else.",
+          "verdict": "pass",
+          "note": "With no missing entry the bare template names no setting (test_a_report_with_no_missing_setting_names_no_setting); with several, exactly those are listed; the settings-listing fallback is unchanged pre-existing behaviour and only runs when the engine answers no configuration report."
+        },
+        {
+          "requirement": "R4. Where the engine's report marks the model service address or the model name as missing or unusable, no client wording in the messages about the unconfigured state states or implies that this setting already has a default or a stored value; where the report marks those settings as satisfied, the client may say so.",
+          "verdict": "pass",
+          "note": "The 'have defaults or stored values' clause was removed from unconfigured_notice_missing, unconfigured_free_text_missing and unconfigured_command_missing, and these templates are selected whenever the report names any setting other than the model key; the surviving claim appears only where the report marks nothing else as missing, which R4 permits."
+        },
+        {
+          "requirement": "R5. The unconfigured state the client shows depends only on what the running engine reports for itself, never on a configuration file, on the client's own surroundings or on a value the client supplies for a setting the engine did not report as missing or unusable.",
+          "verdict": "pass",
+          "note": "No configuration file, environment or client-supplied value is read; configuration_missing/configuration_requirements come solely from the daemon's settings-state (or, when absent, the listing's own report of the model key, unchanged)."
+        },
+        {
+          "requirement": "R6. The engine stand-in that answers the client's unit tests reports its configuration state the way the engine does: each setting the engine requires is reported together with whether it is satisfied.",
+          "verdict": "pass",
+          "note": "tests/settings_engine.py adds requirement_entries(), which emits {key, satisfied} for every key in REQUIRED_SETTINGS, so one state_report() carries mixed satisfied/unsatisfied settings."
+        },
+        {
+          "requirement": "R7. The client's unit suite covers an engine report that carries both satisfied and unsatisfied required settings, and presenting a satisfied setting as missing or unusable, or naming a setting the report does not mark as missing or unusable, fails the suite.",
+          "verdict": "pass",
+          "note": "test_a_satisfied_requirement_is_never_read_as_missing and test_a_mixed_report_names_only_the_unsatisfied_settings assert only the unsatisfied setting is named; the empty and fresh reports are covered too. Removing the satisfaction filter makes these cases fail."
+        },
+        {
+          "requirement": "R8. The documentation that describes the unconfigured state states that the client names only the settings the engine reports as missing or unusable and never a setting the engine reports as satisfied, and agrees with the delivered behaviour; its correctness is established by reviewing its text.",
+          "verdict": "pass",
+          "note": "README.md now states that the session names only the settings the engine's own report marks as missing or unusable and never presents a satisfied setting as missing, with the default/stored-value wording made conditional; docs/engine-contract.md records that requirements entries carry the setting name and whether it is satisfied and that the client presents only the missing ones; no test reads these files."
+        },
+        {
+          "requirement": "**AC-1**: A1. On a fresh engine whose report marks the model service address and the model name as satisfied and only the model key as missing or unusable, the client's opening state notice names only the model key and never presents the model service address or the model name as missing or unusable.",
+          "verdict": "pass",
+          "note": "The engine reports missing=[model.api_key] with models.base_url and models.default satisfied; the client's missing tuple is therefore (model.api_key,) and the notice branch selected names only that setting, as asserted by test_fresh_report_names_only_the_model_key_in_every_message."
+        },
+        {
+          "requirement": "**AC-2**: A2. The same agreement holds in the explanation the client gives when free text is not sent to the model and in the explanation for a command that is unavailable on an unconfigured engine: they name only the settings the report marks as missing or unusable and none it marks as satisfied.",
+          "verdict": "pass",
+          "note": "Both explanations go through _unconfigured_text with the same missing tuple; test_a_mixed_report_names_only_the_unsatisfied_settings asserts the exact expected free-text and command texts and the absence of models.base_url and models.default."
+        },
+        {
+          "requirement": "**AC-3**: A3. An engine report that marks no setting as missing or unusable makes the client name no setting in any message about the unconfigured state; a report that marks several settings names exactly those; and where the report marks the model service address or the model name as missing or unusable, the client's unconfigured messages do not state that those settings already have defaults or stored values.",
+          "verdict": "pass",
+          "note": "Covered by test_a_report_with_no_missing_setting_names_no_setting (no setting named in notice, free text and command), test_the_engine_report_decides_which_settings_are_named (several settings named exactly) and test_the_wording_never_claims_defaults_for_a_reported_missing_setting across en/ru/fr/es."
+        },
+        {
+          "requirement": "**AC-4**: A4. In the real terminal, against an installed client and a fresh engine, the client's unconfigured state agrees with the engine's own configuration report and names only the model key as missing or unusable.",
+          "verdict": "pass",
+          "note": "The declared environment e2e check passed (exit 0); the client-terminal scenario reads the drawn state notice and compares it with the fresh engine's own settings_store.configuration_report, requiring that no satisfied setting be presented as missing."
+        },
+        {
+          "requirement": "**AC-5**: A5. The engine stand-in used by the client's unit tests reports every required setting with its own satisfaction state, so that its fresh report marks the model service address and the model name as satisfied and the model key as missing or unusable.",
+          "verdict": "pass",
+          "note": "requirement_entries() emits one entry per REQUIRED_SETTINGS key with its satisfied flag; test_the_stand_in_reports_every_required_setting_with_its_state asserts model.api_key unsatisfied and models.base_url/models.default satisfied on a fresh state."
+        },
+        {
+          "requirement": "**AC-6**: A6. The client's unit suite contains a case whose engine report carries both satisfied and unsatisfied required settings and which asserts that only the unsatisfied settings are named; presenting a satisfied setting as missing or unusable, or naming a setting the report does not mark as missing or unusable, fails the suite; the suite passes with no existing case deleted or weakened.",
+          "verdict": "pass",
+          "note": "New mixed-report cases were added at report and session level; ReportedMissingSettingTest keeps its assertions, only taking the explanation from the stand-in's structured requirement entry instead of a plain string, which preserves the proof that the engine's explanation is shown; the runtime reports no test removals."
+        },
+        {
+          "requirement": "**AC-7**: A7. The documentation that describes the unconfigured state matches the delivered behaviour described in A1 to A3, including that a setting the engine reports as satisfied is never presented as missing or unusable.",
+          "verdict": "pass",
+          "note": "README.md and docs/engine-contract.md read accurately against the delivered messages; the stale 'the model endpoint and model name have defaults or stored values, and every other setting is optional' description was replaced by the report-based behaviour."
+        }
+      ],
+      "blocking": [],
+      "report": "docs/program/agent/20270101221527_show-only-the-settings-the-engine-report.review.md",
+      "returned": {
+        "status": "pass",
+        "summary": "The change makes the client's unconfigured state agree with the engine's own configuration report. `forgel_code/config.py` reads each requirement entry's satisfaction state and drops entries the engine marks satisfied (the engine's `settings-state` answers `requirements` as `{key, satisfied, source, secret}` dicts, which the new `_entry_satisfaction` reads directly, while the engine's envelope `text` continues to reach the session verbatim), so only settings the report marks missing or unusable are named. The unconfigured wording in `forgel_code/interactive.py` drops the blanket \"the model endpoint and model name have defaults or stored values\" clause from the templates used whenever the report names settings as missing, so no message about a setting the report marks missing or unusable claims a default or stored value; the phrase survives only where the report names exactly the model key, which by construction means the report marks no other required setting missing. The engine stand-in in `tests/settings_engine.py` now reports every required setting with its own `satisfied` flag, so its fresh report is mixed, and `tests/test_unconfigured.py` covers the mixed report at report level and through session-level notice, free-text and command messages, plus the no-missing and several-missing reports and the absence of default/stored-value claims. README.md and docs/engine-contract.md describe the delivered behaviour accurately; no test was deleted or weakened, no test reads documentation, and no duration or retry limit was introduced. Non-blocking cosmetic note: the Spanish notice template now reads \"Comandos disponibles : /config…\" with a stray space before the colon; punctuation only, no requirement affected.",
+        "requirements": [
+          {
+            "requirement": "R1. Whenever the client states that the engine is not configured, the settings it names as missing or unusable are exactly the settings the running engine's own configuration report marks as missing or unusable in that report.",
+            "verdict": "pass",
+            "note": "configuration_report() keeps the report's `missing` list and adds a requirement entry's key only when the entry is not marked satisfied; the engine's entry shape (key/satisfied/source/secret) is read by _entry_satisfaction, so a satisfied entry no longer becomes a named missing setting."
+          },
+          {
+            "requirement": "R2. A setting the engine's report marks as satisfied is never presented by the client as missing or unusable, in any language the session speaks and in any message the client shows about the unconfigured state.",
+            "verdict": "pass",
+            "note": "All four languages build the three unconfigured texts from the same missing/requirements tuples; only names the report marks unsatisfied are interpolated, and satisfied entries contribute neither a name nor an explanation."
+          },
+          {
+            "requirement": "R3. The client never invents a missing setting and never derives a missing setting from one the engine reports as satisfied: when the engine's report marks no setting as missing or unusable the client names none of its own, and when it marks some the client names those and nothing else.",
+            "verdict": "pass",
+            "note": "With no missing entry the bare template names no setting (test_a_report_with_no_missing_setting_names_no_setting); with several, exactly those are listed; the settings-listing fallback is unchanged pre-existing behaviour and only runs when the engine answers no configuration report."
+          },
+          {
+            "requirement": "R4. Where the engine's report marks the model service address or the model name as missing or unusable, no client wording in the messages about the unconfigured state states or implies that this setting already has a default or a stored value; where the report marks those settings as satisfied, the client may say so.",
+            "verdict": "pass",
+            "note": "The 'have defaults or stored values' clause was removed from unconfigured_notice_missing, unconfigured_free_text_missing and unconfigured_command_missing, and these templates are selected whenever the report names any setting other than the model key; the surviving claim appears only where the report marks nothing else as missing, which R4 permits."
+          },
+          {
+            "requirement": "R5. The unconfigured state the client shows depends only on what the running engine reports for itself, never on a configuration file, on the client's own surroundings or on a value the client supplies for a setting the engine did not report as missing or unusable.",
+            "verdict": "pass",
+            "note": "No configuration file, environment or client-supplied value is read; configuration_missing/configuration_requirements come solely from the daemon's settings-state (or, when absent, the listing's own report of the model key, unchanged)."
+          },
+          {
+            "requirement": "R6. The engine stand-in that answers the client's unit tests reports its configuration state the way the engine does: each setting the engine requires is reported together with whether it is satisfied.",
+            "verdict": "pass",
+            "note": "tests/settings_engine.py adds requirement_entries(), which emits {key, satisfied} for every key in REQUIRED_SETTINGS, so one state_report() carries mixed satisfied/unsatisfied settings."
+          },
+          {
+            "requirement": "R7. The client's unit suite covers an engine report that carries both satisfied and unsatisfied required settings, and presenting a satisfied setting as missing or unusable, or naming a setting the report does not mark as missing or unusable, fails the suite.",
+            "verdict": "pass",
+            "note": "test_a_satisfied_requirement_is_never_read_as_missing and test_a_mixed_report_names_only_the_unsatisfied_settings assert only the unsatisfied setting is named; the empty and fresh reports are covered too. Removing the satisfaction filter makes these cases fail."
+          },
+          {
+            "requirement": "R8. The documentation that describes the unconfigured state states that the client names only the settings the engine reports as missing or unusable and never a setting the engine reports as satisfied, and agrees with the delivered behaviour; its correctness is established by reviewing its text.",
+            "verdict": "pass",
+            "note": "README.md now states that the session names only the settings the engine's own report marks as missing or unusable and never presents a satisfied setting as missing, with the default/stored-value wording made conditional; docs/engine-contract.md records that requirements entries carry the setting name and whether it is satisfied and that the client presents only the missing ones; no test reads these files."
+          },
+          {
+            "requirement": "**AC-1**: A1. On a fresh engine whose report marks the model service address and the model name as satisfied and only the model key as missing or unusable, the client's opening state notice names only the model key and never presents the model service address or the model name as missing or unusable.",
+            "verdict": "pass",
+            "note": "The engine reports missing=[model.api_key] with models.base_url and models.default satisfied; the client's missing tuple is therefore (model.api_key,) and the notice branch selected names only that setting, as asserted by test_fresh_report_names_only_the_model_key_in_every_message."
+          },
+          {
+            "requirement": "**AC-2**: A2. The same agreement holds in the explanation the client gives when free text is not sent to the model and in the explanation for a command that is unavailable on an unconfigured engine: they name only the settings the report marks as missing or unusable and none it marks as satisfied.",
+            "verdict": "pass",
+            "note": "Both explanations go through _unconfigured_text with the same missing tuple; test_a_mixed_report_names_only_the_unsatisfied_settings asserts the exact expected free-text and command texts and the absence of models.base_url and models.default."
+          },
+          {
+            "requirement": "**AC-3**: A3. An engine report that marks no setting as missing or unusable makes the client name no setting in any message about the unconfigured state; a report that marks several settings names exactly those; and where the report marks the model service address or the model name as missing or unusable, the client's unconfigured messages do not state that those settings already have defaults or stored values.",
+            "verdict": "pass",
+            "note": "Covered by test_a_report_with_no_missing_setting_names_no_setting (no setting named in notice, free text and command), test_the_engine_report_decides_which_settings_are_named (several settings named exactly) and test_the_wording_never_claims_defaults_for_a_reported_missing_setting across en/ru/fr/es."
+          },
+          {
+            "requirement": "**AC-4**: A4. In the real terminal, against an installed client and a fresh engine, the client's unconfigured state agrees with the engine's own configuration report and names only the model key as missing or unusable.",
+            "verdict": "pass",
+            "note": "The declared environment e2e check passed (exit 0); the client-terminal scenario reads the drawn state notice and compares it with the fresh engine's own settings_store.configuration_report, requiring that no satisfied setting be presented as missing."
+          },
+          {
+            "requirement": "**AC-5**: A5. The engine stand-in used by the client's unit tests reports every required setting with its own satisfaction state, so that its fresh report marks the model service address and the model name as satisfied and the model key as missing or unusable.",
+            "verdict": "pass",
+            "note": "requirement_entries() emits one entry per REQUIRED_SETTINGS key with its satisfied flag; test_the_stand_in_reports_every_required_setting_with_its_state asserts model.api_key unsatisfied and models.base_url/models.default satisfied on a fresh state."
+          },
+          {
+            "requirement": "**AC-6**: A6. The client's unit suite contains a case whose engine report carries both satisfied and unsatisfied required settings and which asserts that only the unsatisfied settings are named; presenting a satisfied setting as missing or unusable, or naming a setting the report does not mark as missing or unusable, fails the suite; the suite passes with no existing case deleted or weakened.",
+            "verdict": "pass",
+            "note": "New mixed-report cases were added at report and session level; ReportedMissingSettingTest keeps its assertions, only taking the explanation from the stand-in's structured requirement entry instead of a plain string, which preserves the proof that the engine's explanation is shown; the runtime reports no test removals."
+          },
+          {
+            "requirement": "**AC-7**: A7. The documentation that describes the unconfigured state matches the delivered behaviour described in A1 to A3, including that a setting the engine reports as satisfied is never presented as missing or unusable.",
+            "verdict": "pass",
+            "note": "README.md and docs/engine-contract.md read accurately against the delivered messages; the stale 'the model endpoint and model name have defaults or stored values, and every other setting is optional' description was replaced by the report-based behaviour."
+          }
+        ],
+        "blocking": []
+      },
+      "verdict_gate": {
+        "decision": "agree",
+        "reason": "The pass is consistent with the recorded evidence: both recorded checks (environment e2e and the unit suite) passed with exit 0, and the diff supports every acceptance criterion from AC-1 through AC-7 with no blocking findings and no unmet requirement.",
+        "errors": [],
+        "findings": [],
+        "retained_findings": [],
+        "rejected_findings": [],
+        "evidence": {
+          "criteria": [
+            "**AC-1**: A1. On a fresh engine whose report marks the model service address and the model name as satisfied and only the model key as missing or unusable, the client's opening state notice names only the model key and never presents the model service address or the model name as missing or unusable.",
+            "**AC-2**: A2. The same agreement holds in the explanation the client gives when free text is not sent to the model and in the explanation for a command that is unavailable on an unconfigured engine: they name only the settings the report marks as missing or unusable and none it marks as satisfied.",
+            "**AC-3**: A3. An engine report that marks no setting as missing or unusable makes the client name no setting in any message about the unconfigured state; a report that marks several settings names exactly those; and where the report marks the model service address or the model name as missing or unusable, the client's unconfigured messages do not state that those settings already have defaults or stored values.",
+            "**AC-4**: A4. In the real terminal, against an installed client and a fresh engine, the client's unconfigured state agrees with the engine's own configuration report and names only the model key as missing or unusable.",
+            "**AC-5**: A5. The engine stand-in used by the client's unit tests reports every required setting with its own satisfaction state, so that its fresh report marks the model service address and the model name as satisfied and the model key as missing or unusable.",
+            "**AC-6**: A6. The client's unit suite contains a case whose engine report carries both satisfied and unsatisfied required settings and which asserts that only the unsatisfied settings are named; presenting a satisfied setting as missing or unusable, or naming a setting the report does not mark as missing or unusable, fails the suite; the suite passes with no existing case deleted or weakened.",
+            "**AC-7**: A7. The documentation that describes the unconfigured state matches the delivered behaviour described in A1 to A3, including that a setting the engine reports as satisfied is never presented as missing or unusable."
+          ],
+          "qa_status": "pass",
+          "checks": [
+            {
+              "criterion": "environment e2e",
+              "command": "env FORGEL_E2E_SCENARIOS=configuration_lifecycle python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+              "verdict": "pass",
+              "exit_code": 0
+            },
+            {
+              "criterion": "task test command",
+              "command": "python3 -m unittest tests.test_unconfigured tests.test_config",
+              "verdict": "pass",
+              "exit_code": 0
+            }
+          ]
+        },
+        "calls": 1
+      },
+      "verdict_gate_history": [
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: A1. On a fresh engine whose report marks the model service address and the model name as satisfied and only the model key as missing or unusable, the client's opening state notice names only the model key and never presents the model service address or the model name as missing or unusable.\"; '**AC-2**: A2. The same agreement holds in the explanation the client gives when free text is not sent to the model and in the explanation for a command that is unavailable on an unconfigured engine: they name only the settings the report marks as missing or unusable and none it marks as satisfied.'; \"**AC-3**: A3. An engine report that marks no setting as missing or unusable makes the client name no setting in any message about the unconfigured state; a report that marks several settings names exactly those; and where the report marks the model service address or the model name as missing or unusable, the client's unconfigured messages do not state that those settings already have defaults or stored values.\"; \"**AC-4**: A4. In the real terminal, against an installed client and a fresh engine, the client's unconfigured state agrees with the engine's own configuration report and names only the model key as missing or unusable.\"; \"**AC-5**: A5. The engine stand-in used by the client's unit tests reports every required setting with its own satisfaction state, so that its fresh report marks the model service address and the model name as satisfied and the model key as missing or unusable.\"; \"**AC-6**: A6. The client's unit suite contains a case whose engine report carries both satisfied and unsatisfied required settings and which asserts that only the unsatisfied settings are named; presenting a satisfied setting as missing or unusable, or naming a setting the report does not mark as missing or unusable, fails the suite; the suite passes with no existing case deleted or weakened.\"; '**AC-7**: A7. The documentation that describes the unconfigured state matches the delivered behaviour described in A1 to A3, including that a setting the engine reports as satisfied is never presented as missing or unusable.'"
+          ],
+          "at": "2027-01-02T01:18:57+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A1. On a fresh engine whose report marks the model service address and the model name as satisfied and only the model key as missing or unusable, the client's opening state notice names only the model key and never presents the model service address or the model name as missing or unusable.",
+              "**AC-2**: A2. The same agreement holds in the explanation the client gives when free text is not sent to the model and in the explanation for a command that is unavailable on an unconfigured engine: they name only the settings the report marks as missing or unusable and none it marks as satisfied.",
+              "**AC-3**: A3. An engine report that marks no setting as missing or unusable makes the client name no setting in any message about the unconfigured state; a report that marks several settings names exactly those; and where the report marks the model service address or the model name as missing or unusable, the client's unconfigured messages do not state that those settings already have defaults or stored values.",
+              "**AC-4**: A4. In the real terminal, against an installed client and a fresh engine, the client's unconfigured state agrees with the engine's own configuration report and names only the model key as missing or unusable.",
+              "**AC-5**: A5. The engine stand-in used by the client's unit tests reports every required setting with its own satisfaction state, so that its fresh report marks the model service address and the model name as satisfied and the model key as missing or unusable.",
+              "**AC-6**: A6. The client's unit suite contains a case whose engine report carries both satisfied and unsatisfied required settings and which asserts that only the unsatisfied settings are named; presenting a satisfied setting as missing or unusable, or naming a setting the report does not mark as missing or unusable, fails the suite; the suite passes with no existing case deleted or weakened.",
+              "**AC-7**: A7. The documentation that describes the unconfigured state matches the delivered behaviour described in A1 to A3, including that a setting the engine reports as satisfied is never presented as missing or unusable."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=configuration_lifecycle python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_unconfigured tests.test_config",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "return",
+          "reason": "The review result contradicts the recorded evidence.",
+          "errors": [
+            "the review does not cover every acceptance criterion: missing \"**AC-1**: A1. On a fresh engine whose report marks the model service address and the model name as satisfied and only the model key as missing or unusable, the client's opening state notice names only the model key and never presents the model service address or the model name as missing or unusable.\"; '**AC-2**: A2. The same agreement holds in the explanation the client gives when free text is not sent to the model and in the explanation for a command that is unavailable on an unconfigured engine: they name only the settings the report marks as missing or unusable and none it marks as satisfied.'; \"**AC-3**: A3. An engine report that marks no setting as missing or unusable makes the client name no setting in any message about the unconfigured state; a report that marks several settings names exactly those; and where the report marks the model service address or the model name as missing or unusable, the client's unconfigured messages do not state that those settings already have defaults or stored values.\"; \"**AC-4**: A4. In the real terminal, against an installed client and a fresh engine, the client's unconfigured state agrees with the engine's own configuration report and names only the model key as missing or unusable.\"; \"**AC-5**: A5. The engine stand-in used by the client's unit tests reports every required setting with its own satisfaction state, so that its fresh report marks the model service address and the model name as satisfied and the model key as missing or unusable.\"; \"**AC-6**: A6. The client's unit suite contains a case whose engine report carries both satisfied and unsatisfied required settings and which asserts that only the unsatisfied settings are named; presenting a satisfied setting as missing or unusable, or naming a setting the report does not mark as missing or unusable, fails the suite; the suite passes with no existing case deleted or weakened.\"; '**AC-7**: A7. The documentation that describes the unconfigured state matches the delivered behaviour described in A1 to A3, including that a setting the engine reports as satisfied is never presented as missing or unusable.'"
+          ],
+          "at": "2027-01-02T01:19:04+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A1. On a fresh engine whose report marks the model service address and the model name as satisfied and only the model key as missing or unusable, the client's opening state notice names only the model key and never presents the model service address or the model name as missing or unusable.",
+              "**AC-2**: A2. The same agreement holds in the explanation the client gives when free text is not sent to the model and in the explanation for a command that is unavailable on an unconfigured engine: they name only the settings the report marks as missing or unusable and none it marks as satisfied.",
+              "**AC-3**: A3. An engine report that marks no setting as missing or unusable makes the client name no setting in any message about the unconfigured state; a report that marks several settings names exactly those; and where the report marks the model service address or the model name as missing or unusable, the client's unconfigured messages do not state that those settings already have defaults or stored values.",
+              "**AC-4**: A4. In the real terminal, against an installed client and a fresh engine, the client's unconfigured state agrees with the engine's own configuration report and names only the model key as missing or unusable.",
+              "**AC-5**: A5. The engine stand-in used by the client's unit tests reports every required setting with its own satisfaction state, so that its fresh report marks the model service address and the model name as satisfied and the model key as missing or unusable.",
+              "**AC-6**: A6. The client's unit suite contains a case whose engine report carries both satisfied and unsatisfied required settings and which asserts that only the unsatisfied settings are named; presenting a satisfied setting as missing or unusable, or naming a setting the report does not mark as missing or unusable, fails the suite; the suite passes with no existing case deleted or weakened.",
+              "**AC-7**: A7. The documentation that describes the unconfigured state matches the delivered behaviour described in A1 to A3, including that a setting the engine reports as satisfied is never presented as missing or unusable."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=configuration_lifecycle python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_unconfigured tests.test_config",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        },
+        {
+          "decision": "agree",
+          "reason": "The pass is consistent with the recorded evidence: both recorded checks (environment e2e and the unit suite) passed with exit 0, and the diff supports every acceptance criterion from AC-1 through AC-7 with no blocking findings and no unmet requirement.",
+          "errors": [],
+          "at": "2027-01-02T01:19:23+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
+          "rejected_findings": [],
+          "evidence": {
+            "criteria": [
+              "**AC-1**: A1. On a fresh engine whose report marks the model service address and the model name as satisfied and only the model key as missing or unusable, the client's opening state notice names only the model key and never presents the model service address or the model name as missing or unusable.",
+              "**AC-2**: A2. The same agreement holds in the explanation the client gives when free text is not sent to the model and in the explanation for a command that is unavailable on an unconfigured engine: they name only the settings the report marks as missing or unusable and none it marks as satisfied.",
+              "**AC-3**: A3. An engine report that marks no setting as missing or unusable makes the client name no setting in any message about the unconfigured state; a report that marks several settings names exactly those; and where the report marks the model service address or the model name as missing or unusable, the client's unconfigured messages do not state that those settings already have defaults or stored values.",
+              "**AC-4**: A4. In the real terminal, against an installed client and a fresh engine, the client's unconfigured state agrees with the engine's own configuration report and names only the model key as missing or unusable.",
+              "**AC-5**: A5. The engine stand-in used by the client's unit tests reports every required setting with its own satisfaction state, so that its fresh report marks the model service address and the model name as satisfied and the model key as missing or unusable.",
+              "**AC-6**: A6. The client's unit suite contains a case whose engine report carries both satisfied and unsatisfied required settings and which asserts that only the unsatisfied settings are named; presenting a satisfied setting as missing or unusable, or naming a setting the report does not mark as missing or unusable, fails the suite; the suite passes with no existing case deleted or weakened.",
+              "**AC-7**: A7. The documentation that describes the unconfigured state matches the delivered behaviour described in A1 to A3, including that a setting the engine reports as satisfied is never presented as missing or unusable."
+            ],
+            "qa_status": "pass",
+            "checks": [
+              {
+                "criterion": "environment e2e",
+                "command": "env FORGEL_E2E_SCENARIOS=configuration_lifecycle python3 -m forgel.test_wrapper --adapter forgel-e2e -- env PYTHONPATH=src python tests/e2e/run_client_terminal_e2e.py",
+                "verdict": "pass",
+                "exit_code": 0
+              },
+              {
+                "criterion": "task test command",
+                "command": "python3 -m unittest tests.test_unconfigured tests.test_config",
+                "verdict": "pass",
+                "exit_code": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "prerelease": {
+      "version": "0.18.0-alpha.7",
+      "tag": "v0.18.0-alpha.7",
+      "files": [
+        "forgel_code/__init__.py"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.18.0-alpha.7"
+      },
+      "status": "pushed"
+    }
   }
 }
