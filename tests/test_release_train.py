@@ -199,7 +199,7 @@ class _GateToolClient:
             str(tool.get("function", {}).get("name") or "")
             for tool in tools
         ]
-        if names == ["report_findings"]:
+        if "report_findings" in names:
             self.reviewer_requests.append(list(messages))
             self.reviewer_tools.append(list(tools))
             if not self.reviewer_replies:
@@ -5033,7 +5033,7 @@ class ReleaseTrainTest(unittest.TestCase):
         self.assertEqual(len(client.reviewer_requests), 1)
         self.assertEqual(
             [tool["function"]["name"] for tool in client.reviewer_tools[0]],
-            ["report_findings"],
+            ["report_findings", "context_page"],
         )
         self.assertIn(
             "tools are declared natively",

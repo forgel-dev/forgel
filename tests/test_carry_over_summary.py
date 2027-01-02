@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import re
+import tempfile
 import unittest
+from pathlib import Path
 
+from forgel import settings as settings_store
 from forgel.carry_over import carry_over_summary
 from forgel.context_window import CONTEXT_ACTION, PAGE_CHARS, ContextWindow
 
@@ -33,6 +36,13 @@ def _key(text: str) -> str:
 
 
 class CarryOverSummaryTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        use = settings_store.use_home(Path(self._tmp.name))
+        use.__enter__()
+        self.addCleanup(use.__exit__, None, None, None)
+
     def _huge_record(self) -> dict[str, object]:
         return {
             "from_tasks": ["old-task", "older-task"],
@@ -112,6 +122,23 @@ class CarryOverSummaryTest(unittest.TestCase):
     def test_an_empty_record_produces_no_summary(self) -> None:
         self.assertEqual(carry_over_summary(None), "")
         self.assertEqual(carry_over_summary({}), "")
+
+    def test_the_stated_page_count_counts_the_stored_text(self) -> None:
+        spec = "s" * PAGE_CHARS
+        summary = carry_over_summary(
+            {"from_tasks": ["old"], "files": ["a.py"], "spec": spec}
+        )
+        stored = "## Superseded specification\n" + spec
+        pages = (len(stored) + PAGE_CHARS - 1) // PAGE_CHARS
+        self.assertEqual(pages, 2)
+        self.assertIn(f"{pages} page(s)", summary)
+        reader = ContextWindow([])
+        key = _key(summary)
+        self.assertTrue(reader.has(key))
+        self.assertEqual(
+            reader.read(key, pages).split("\n", 1)[1],
+            stored[(pages - 1) * PAGE_CHARS :],
+        )
 
 
 if __name__ == "__main__":

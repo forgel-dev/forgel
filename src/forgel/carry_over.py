@@ -216,13 +216,12 @@ def carry_over_summary(
         full_parts.append(f"## Recorded state\n{state}")
     if diff:
         full_parts.append(f"## Current diff\n{diff}")
+    stored = "\n\n".join(full_parts)
     key = remember(
-        "\n\n".join(full_parts),
+        stored,
         "the carry-over material of the superseded task(s)",
     )
-    pages = max(
-        1, (len(spec) + len(state) + len(diff) + PAGE_CHARS - 1) // PAGE_CHARS
-    )
+    pages = max(1, (len(stored) + PAGE_CHARS - 1) // PAGE_CHARS)
     lines.extend(
         [
             "Earlier material of the superseded task(s) is not pasted whole:",

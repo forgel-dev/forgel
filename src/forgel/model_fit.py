@@ -356,7 +356,9 @@ def fit_messages(
     """
 
     items = list(messages)
-    resolved_window = int(window) if window else context_window_for(model)
+    resolved_window = int(window) if window else context_window_for(
+        model, control=getattr(model, "control", None)
+    )
     limit = int(usable) if usable else usable_tokens(resolved_window)
     base = tools_tokens(tools, model)
     contents = [str(getattr(message, "content", "") or "") for message in items]

@@ -499,7 +499,9 @@ class RepoInitAgent:
                 detail=shlex.join(command),
                 cwd=str(repo),
             ),
-            diagnoser=watchdog.diagnoser_from(self.client),
+            diagnoser=watchdog.diagnoser_from(
+                self.client, self.model or None
+            ),
             log=self.log,
             preserve=self.outputs,
         )

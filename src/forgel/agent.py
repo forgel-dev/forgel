@@ -2596,6 +2596,32 @@ class ProjectAgent:
         self._emitted = True
         observer(piece, bool(live))
 
+    def _complete_with_pages(
+        self, messages: Sequence[ModelMessage], model: str
+    ) -> str:
+        """Ask the model, serving a stored page it asks for instead of
+        answering from material that was condensed out of its request."""
+
+        from .context_window import read_stored_page
+
+        conversation = list(messages)
+        while True:
+            raw = str(
+                self.client.complete(conversation, model=model) or ""
+            )
+            page = None
+            for item in reversed(json_objects(raw)):
+                if str(item.get("action") or "").strip() != "context_page":
+                    continue
+                page = read_stored_page(item.get("key"), item.get("page"))
+                break
+            if page is None:
+                return raw
+            conversation.append(ModelMessage("assistant", raw))
+            conversation.append(
+                ModelMessage("user", f"Result of context_page:\n{page}")
+            )
+
     def _answer_round(
         self,
         messages: Sequence[ModelMessage],
@@ -2721,8 +2747,8 @@ class ProjectAgent:
                 attempt=attempt,
             )
             try:
-                raw = self.client.complete(
-                    messages, model=project_model_name(layout.control)
+                raw = self._complete_with_pages(
+                    messages, project_model_name(layout.control)
                 )
             except ModelError as exc:
                 narrate_call.finish(activity.STATE_FAILED, str(exc))
@@ -2785,8 +2811,8 @@ class ProjectAgent:
                 action="explain the result to the owner",
                 target=str(project.get("name") or project.get("id") or ""),
             ):
-                raw = self.client.complete(
-                    messages, model=project_model_name(layout.control)
+                raw = self._complete_with_pages(
+                    messages, project_model_name(layout.control)
                 )
         except ModelError:
             return fallback or (
@@ -2920,8 +2946,8 @@ class ProjectAgent:
                 action="compact the conversation",
                 target=str(layout.root),
             ):
-                raw = self.client.complete(
-                    messages, model=project_model_name(layout.control)
+                raw = self._complete_with_pages(
+                    messages, project_model_name(layout.control)
                 )
         except ModelError:
             return dict(state)
@@ -2967,8 +2993,8 @@ class ProjectAgent:
                 action="classify the owner's message",
                 target=str(project.get("name") or project.get("id") or ""),
             ):
-                raw = self.client.complete(
-                    messages, model=project_model_name(layout.control)
+                raw = self._complete_with_pages(
+                    messages, project_model_name(layout.control)
                 )
         except ModelError:
             return "product_request"
@@ -3939,8 +3965,8 @@ class ProjectAgent:
             action="refresh the recorded request",
             target=str(project.get("name") or project.get("id") or ""),
         ):
-            raw = self.client.complete(
-                messages, model=project_model_name(layout.control)
+            raw = self._complete_with_pages(
+                messages, project_model_name(layout.control)
             )
         objects = json_objects(raw)
         data = objects[-1] if objects else None

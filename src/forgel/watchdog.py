@@ -33,6 +33,7 @@ from .native_tools import (
     NATIVE_DECISION_INSTRUCTION,
     Action,
     ActionDeclaration,
+    context_page_action,
 )
 
 AFTER_SECONDS = 600.0
@@ -363,6 +364,7 @@ def judge_declaration() -> ActionDeclaration:
                 ["verdict", "reason"],
                 decision=True,
             ),
+            context_page_action(),
         ]
     )
 
@@ -873,6 +875,26 @@ def _tail_file(path: str, limit: int = EVIDENCE_TAIL) -> str:
     return data[-limit:].decode("utf-8", errors="replace")
 
 
+def _context_page_request(arguments: Mapping[str, Any]) -> str:
+    """One requested page of condensed material the judge was given."""
+
+    from .context_window import read_stored_page
+
+    return read_stored_page(arguments.get("key"), arguments.get("page"))
+
+
+def _context_page_text(raw: str) -> str | None:
+    """The page a judge answer asks for, or ``None`` when it asks for none."""
+
+    from .model_output import json_objects
+
+    for item in reversed(json_objects(raw)):
+        if str(item.get("action") or "").strip() != "context_page":
+            continue
+        return _context_page_request(item)
+    return None
+
+
 def _read_output(path: str, offset: int | None, limit: int) -> str:
     try:
         data = Path(path).read_bytes()
@@ -946,16 +968,26 @@ class Diagnoser:
         deadline = time.monotonic() + diagnosis_seconds()
         if native:
             return self._with_tools(messages, evidence, deadline)
-        raw = _bounded(
-            lambda: self.client.complete(messages, model=self.model),
-            max(1.0, deadline - time.monotonic()),
-        )
-        if not isinstance(raw, str):
-            return None
-        verdict = self._verdict(raw)
-        if verdict is not None:
-            return verdict
-        return UnusableVerdict(raw)
+        conversation = list(messages)
+        while True:
+            if time.monotonic() >= deadline:
+                return None
+            raw = _bounded(
+                lambda: self.client.complete(conversation, model=self.model),
+                max(1.0, deadline - time.monotonic()),
+            )
+            if not isinstance(raw, str):
+                return None
+            verdict = self._verdict(raw)
+            if verdict is not None:
+                return verdict
+            page = _context_page_text(raw)
+            if page is None:
+                return UnusableVerdict(raw)
+            conversation.append(ModelMessage("assistant", raw))
+            conversation.append(
+                ModelMessage("user", f"Result of context_page:\n{page}")
+            )
 
     def _prompt(
         self, context: CallContext, evidence: Mapping[str, Any]
@@ -1026,6 +1058,15 @@ class Diagnoser:
                     messages.append(
                         ModelMessage(
                             "tool", failure, tool_call_id=call_id
+                        )
+                    )
+                    continue
+                if action.name == "context_page":
+                    messages.append(
+                        ModelMessage(
+                            "tool",
+                            _context_page_request(action.arguments),
+                            tool_call_id=call_id,
                         )
                     )
                     continue
@@ -1142,12 +1183,14 @@ def _judge_client(client: Any) -> Any:
                 total_timeout=seconds,
             ),
             opener=getattr(client, "_opener", None),
+            home=getattr(client, "home", None),
         )
     if isinstance(client, BridgeModelClient):
         return BridgeModelClient(
             client.directory,
             timeout=seconds,
             poll_interval=client.poll_interval,
+            home=getattr(client, "home", None),
         )
     return client
 

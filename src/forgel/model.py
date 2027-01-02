@@ -310,12 +310,40 @@ class ModelClient(Protocol):
     ) -> str: ...
 
 
+def _slot_control() -> Path | None:
+    """The control path of the project whose work this thread is running."""
+
+    try:
+        from . import preemption
+    except Exception:  # noqa: BLE001 - a missing slot never stops a request
+        return None
+    try:
+        slot = preemption.current_slot()
+    except Exception:  # noqa: BLE001 - a missing slot never stops a request
+        return None
+    layout = getattr(slot, "layout", None)
+    control = getattr(layout, "control", None)
+    return Path(control) if control is not None else None
+
+
 def _request_window(model: str | None, home: Path | None) -> int:
-    """The context window of the model a request addresses."""
+    """The context window of the model a request addresses.
+
+    A project's configured window applies whenever the request names the
+    project's model: the model name carries the project's control path, and
+    the work running on a daemon project thread also names its project.
+    """
 
     from .model_fit import context_window_for
 
-    return context_window_for(model or DEFAULT_MODEL, home=home)
+    control = getattr(model, "control", None)
+    if control is None:
+        control = _slot_control()
+    return context_window_for(
+        str(model or DEFAULT_MODEL),
+        home=home,
+        control=control,
+    )
 
 
 def _fit_request(
@@ -1183,19 +1211,44 @@ class ScriptedModelClient:
         return self._responses.pop(0)
 
 
+class ProjectModel(str):
+    """The project's model name, carrying the project's control path.
+
+    Every role names the model it addresses with the project's configured
+    model. Carrying the project's control path on that name lets a model
+    client measure the request against the project's configured context
+    window without changing how any role calls its client.
+    """
+
+    control: Path | None
+
+    def __new__(
+        cls, value: str, control: Path | None = None
+    ) -> "ProjectModel":
+        model = super().__new__(cls, value)
+        model.control = control
+        return model
+
+
 def project_model_name(
     control: Path, environ: Mapping[str, str] | None = None
 ) -> str:
-    """The project's model: environment over project over the default."""
+    """The project's model: environment over project over the default.
 
+    The returned name is the project's control path source for the context
+    window its requests are measured against.
+    """
+
+    control_path = Path(control) if control is not None else None
     try:
-        return str(
+        name = str(
             settings_store.value(
-                "models.default", control=control, environ=environ
+                "models.default", control=control_path, environ=environ
             )
         )
     except settings_store.SettingsError:
-        return DEFAULT_MODEL
+        name = DEFAULT_MODEL
+    return ProjectModel(name, control_path)
 
 
 def _model_env_value(

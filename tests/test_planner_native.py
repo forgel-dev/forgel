@@ -586,7 +586,12 @@ class PlannerNativeCase(unittest.TestCase):
         declaration = planner_correction_declaration()
         self.assertEqual(
             list(declaration.names),
-            [CORRECTION_RESPEC, CORRECTION_REVISE, CORRECTION_ASK],
+            [
+                CORRECTION_RESPEC,
+                CORRECTION_REVISE,
+                CORRECTION_ASK,
+                "context_page",
+            ],
         )
         self.assertEqual(
             declaration.decision_names,

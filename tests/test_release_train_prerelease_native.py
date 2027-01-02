@@ -221,7 +221,9 @@ class ReleaseTrainPrereleaseNativeTest(unittest.TestCase):
         self.assertEqual(
             client.tools[0], release_train.AUDIT_REVIEW_DECLARATION.tool_specs()
         )
-        self.assertEqual(_tool_names(client.tools[0]), ["report_findings"])
+        self.assertEqual(
+            _tool_names(client.tools[0]), ["report_findings", "context_page"]
+        )
         self.assertEqual(json.loads(raw), {"findings": FINDINGS})
         self.assertEqual(client.text_calls, 0)
 
@@ -336,7 +338,8 @@ class ReleaseTrainPrereleaseNativeTest(unittest.TestCase):
             client.tools[0], prerelease.PRERELEASE_DECLARATION.tool_specs()
         )
         self.assertEqual(
-            _tool_names(client.tools[0]), ["propose_replacements"]
+            _tool_names(client.tools[0]),
+            ["propose_replacements", "context_page"],
         )
         self.assertEqual(
             client.requests[0][0].content,

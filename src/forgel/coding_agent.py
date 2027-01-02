@@ -2195,11 +2195,15 @@ class CodingAgent:
                         layout, task, repo_id, repo, self._process_text
                     ) + _transcript_section(
                         layout, transcript, transcript_path
-                    ) + "\n\n" + handoff_prompt(
-                        state,
-                        max_tokens=max_state_tokens,
-                        model=model,
                     )),
+                    ModelMessage(
+                        "user",
+                        handoff_prompt(
+                            state,
+                            max_tokens=max_state_tokens,
+                            model=model,
+                        ),
+                    ),
                 ],
                 _ref(layout, state_path),
             )
@@ -3931,7 +3935,9 @@ Files:
                 detail=shlex.join(list(command)),
                 cwd=str(repo),
             ),
-            diagnoser=watchdog.diagnoser_from(self.client),
+            diagnoser=watchdog.diagnoser_from(
+                self.client, project_model_name(layout.control)
+            ),
             log=log,
             preserve=command_output.CommandOutputStore.for_layout(layout),
         )

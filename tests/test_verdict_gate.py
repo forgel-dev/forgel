@@ -733,7 +733,9 @@ class VerdictGateDeclarationTest(unittest.TestCase):
         self.assertEqual(
             list(audit.names), ["agree", "return", "context_page"]
         )
-        self.assertEqual(list(review.names), ["agree", "return"])
+        self.assertEqual(
+            list(review.names), ["agree", "return", "context_page"]
+        )
         for declaration in (audit, review):
             for action in declaration.actions:
                 self.assertTrue(action.description.strip(), action.name)
@@ -883,7 +885,7 @@ class VerdictGateStubContractTest(unittest.TestCase):
         self.assertEqual(decision["decision"], "agree")
         self.assertEqual(
             [tool["name"] for tool in stub.requests[0]["tools"]],
-            ["agree", "return"],
+            ["agree", "return", "context_page"],
         )
         self.assertEqual(
             [entry["text"] for entry in decision["retained_findings"]],

@@ -1670,7 +1670,9 @@ def _native_observation(
         payload,
         repo_id,
         runner,
-        watchdog.diagnoser_from(client),
+        watchdog.diagnoser_from(
+            client, project_model_name(layout.control)
+        ),
     )
     log(f"[controller] {stage}: {action.name}")
     if action.name in {"list_files", "search_files"}:
@@ -2065,7 +2067,9 @@ def decide(
                 parsed,
                 repo_id,
                 runner,
-                watchdog.diagnoser_from(client),
+                watchdog.diagnoser_from(
+                    client, project_model_name(layout.control)
+                ),
             )
             if tool in {"list_files", "search_files"}:
                 observation = window.store(

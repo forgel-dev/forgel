@@ -40,7 +40,13 @@ from . import (
 from . import product as product_layer
 from .artifacts import write_json, write_text
 from .config import Settings
-from .context_window import CONTEXT_ACTION, ContextWindow, Item, PAGE_CHARS
+from .context_window import (
+    CONTEXT_ACTION,
+    ContextWindow,
+    Item,
+    PAGE_CHARS,
+    read_stored_page,
+)
 from .instructions import instruction_context
 from .layout import ProjectLayout
 from .ledger import Ledger
@@ -52,7 +58,12 @@ from .model import (
     project_model_name,
 )
 from .model_output import json_objects, looks_like_tool_markup
-from .native_tools import Action, ActionDeclaration, ParsedAction
+from .native_tools import (
+    Action,
+    ActionDeclaration,
+    ParsedAction,
+    context_page_action,
+)
 from .program_manifest import entries as manifest_entries
 from .session_context import budget_for
 from .tokens import count_tokens
@@ -467,7 +478,8 @@ AUDIT_REVIEW_DECLARATION = ActionDeclaration(
                 }
             },
             ["findings"],
-        )
+        ),
+        context_page_action(),
     ]
 )
 
@@ -2483,6 +2495,18 @@ def _complete_review_subagent(
                         )
                     )
                     continue
+                if action.name == "context_page":
+                    conversation.append(
+                        ModelMessage(
+                            "tool",
+                            read_stored_page(
+                                action.arguments.get("key"),
+                                action.arguments.get("page"),
+                            ),
+                            tool_call_id=call_id,
+                        )
+                    )
+                    continue
                 if action.name != "report_findings":
                     conversation.append(
                         ModelMessage(
@@ -2521,17 +2545,31 @@ def _complete_review_subagent(
                 return json.dumps(
                     {"findings": accepted}, ensure_ascii=False
                 )
-    with activity.action(
-        layout,
-        actor="release auditor",
-        stage="release",
-        action="review delegated change chunk",
-        target=target,
-        work="release",
-        work_id=str(release.get("id") or ""),
-        title=str(release.get("title") or ""),
-    ):
-        return client.complete(messages, model=model)
+    conversation = list(messages)
+    while True:
+        with activity.action(
+            layout,
+            actor="release auditor",
+            stage="release",
+            action="review delegated change chunk",
+            target=target,
+            work="release",
+            work_id=str(release.get("id") or ""),
+            title=str(release.get("title") or ""),
+        ):
+            raw = client.complete(conversation, model=model)
+        page = None
+        for item in reversed(json_objects(str(raw or ""))):
+            if str(item.get("action") or "").strip() != "context_page":
+                continue
+            page = read_stored_page(item.get("key"), item.get("page"))
+            break
+        if page is None:
+            return raw
+        conversation.append(ModelMessage("assistant", str(raw or "")))
+        conversation.append(
+            ModelMessage("user", f"Result of context_page:\n{page}")
+        )
 
 
 def _run_review_subagent(
@@ -3217,7 +3255,9 @@ def _run_program_e2e(
         environment,
         "",
         checks,
-        diagnoser=watchdog.diagnoser_from(client),
+        diagnoser=watchdog.diagnoser_from(
+            client, project_model_name(layout.control)
+        ),
     )
     lines: list[str] = []
     failures: list[tuple[str, int, str]] = []
@@ -3266,7 +3306,9 @@ def _run_program_units(
         environment,
         "",
         checks,
-        diagnoser=watchdog.diagnoser_from(client),
+        diagnoser=watchdog.diagnoser_from(
+            client, project_model_name(layout.control)
+        ),
     )
     lines: list[str] = []
     failures: list[tuple[str, int, str]] = []

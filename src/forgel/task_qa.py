@@ -43,6 +43,7 @@ from .environment import (
     verify_installed_engine,
 )
 from .git_ops import status_paths
+from .model import project_model_name
 from .integration import integration_problem, integration_warning
 from .layout import ProjectLayout
 from .ledger import Ledger
@@ -935,7 +936,11 @@ def _run_task_qa(
             environment,
             repo_id,
             run_checks,
-            diagnoser=watchdog.diagnoser_for_home(settings.home, log=log),
+            diagnoser=watchdog.diagnoser_for_home(
+                settings.home,
+                model=project_model_name(layout.control),
+                log=log,
+            ),
         )
         runtime = "local"
         if e2e_provider is not None and e2e_provider.e2e:

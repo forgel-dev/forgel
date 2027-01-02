@@ -26,7 +26,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from .artifacts import read_json, write_json
 from .layout import ProjectLayout
-from .native_tools import Action, ActionDeclaration
+from .native_tools import Action, ActionDeclaration, context_page_action
 
 # Questions are engine state, like the conversations they appear in: they
 # live in the project's ignored state folder, not in a committed artifact.
@@ -285,6 +285,8 @@ def declaration(
     """
 
     entries = list(actions)
+    if "context_page" not in {str(action.name) for action in entries}:
+        entries.append(context_page_action())
     if granted(agent):
         entries.append(QUESTION_ACTION)
     return ActionDeclaration(entries)

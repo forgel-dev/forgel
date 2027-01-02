@@ -22,12 +22,14 @@ from .artifacts import read_json, write_json
 from .config import Settings
 from .layout import ProjectLayout
 from .ledger import Ledger
-from .model import ModelClient, ModelError, ModelMessage
+from .context_window import read_stored_page
+from .model import ModelClient, ModelError, ModelMessage, project_model_name
 from .model_output import json_objects
 from .native_tools import (
     Action,
     ActionDeclaration,
     DecisionRule,
+    context_page_action,
     run_decision,
 )
 from .release_train import (
@@ -151,7 +153,8 @@ def selection_declaration() -> ActionDeclaration:
                 },
                 ["candidate", "criterion"],
                 decision=True,
-            )
+            ),
+            context_page_action(),
         ]
     )
 
@@ -364,6 +367,7 @@ def _validated_choice(
 def _model_choice(
     client: ModelClient,
     offered: Sequence[Mapping[str, Any]],
+    model: str | None = None,
 ) -> tuple[dict[str, Any] | None, str, str]:
     """Ask the selection agent; return candidate, criterion and reason."""
 
@@ -426,12 +430,20 @@ def _model_choice(
             offered,
         )
 
+    def dispatch(name: str, arguments: Mapping[str, Any]) -> str:
+        if name == "context_page":
+            return read_stored_page(
+                arguments.get("key"), arguments.get("page")
+            )
+        return f"call failed: unknown action {name!r}"
+
     chosen, criterion, reason = run_decision(
         client,
         messages,
         selection_declaration(),
         DecisionRule(from_call=from_call, from_text=from_text),
-        lambda _name, _arguments: "",
+        dispatch,
+        model=model,
     )
     return chosen, criterion, reason
 
@@ -876,7 +888,9 @@ def run_selection(
                 "detail": "no model is available for the selection agent",
             }
         try:
-            chosen, criterion, reason = _model_choice(client, offered)
+            chosen, criterion, reason = _model_choice(
+                client, offered, project_model_name(layout.control)
+            )
         except ModelError as exc:
             log(
                 "[selection] the selection agent was unavailable: "

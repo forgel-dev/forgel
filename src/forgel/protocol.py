@@ -149,14 +149,30 @@ def _complete(
     messages: Sequence[ModelMessage],
     client: ModelClient,
 ) -> str:
-    try:
-        return client.complete(
-            messages, model=project_model_name(layout.control)
+    from .context_window import read_stored_page
+
+    conversation = list(messages)
+    while True:
+        try:
+            raw = client.complete(
+                conversation, model=project_model_name(layout.control)
+            )
+        except ModelError as exc:
+            raise ProtocolError(
+                f"the planner gate failed: {exc}"
+            ) from exc
+        page = None
+        for item in reversed(json_objects(str(raw or ""))):
+            if str(item.get("action") or "").strip() != "context_page":
+                continue
+            page = read_stored_page(item.get("key"), item.get("page"))
+            break
+        if page is None:
+            return raw
+        conversation.append(ModelMessage("assistant", str(raw or "")))
+        conversation.append(
+            ModelMessage("user", f"Result of context_page:\n{page}")
         )
-    except ModelError as exc:
-        raise ProtocolError(
-            f"the planner gate failed: {exc}"
-        ) from exc
 
 
 def _decisions(raw: str) -> list[dict[str, Any]]:

@@ -227,7 +227,8 @@ class SelectionNativeTest(unittest.TestCase):
     def test_declaration_offers_only_selection_stage_actions(self) -> None:
         declaration = selection.selection_declaration()
         self.assertEqual(
-            list(declaration.names), [selection.SELECTION_DECISION]
+            list(declaration.names),
+            [selection.SELECTION_DECISION, "context_page"],
         )
         self.assertEqual(
             declaration.decision_names, (selection.SELECTION_DECISION,)
@@ -600,6 +601,7 @@ class WatchdogJudgeNativeTest(unittest.TestCase):
                 "stack_sample",
                 "open_files",
                 watchdog.JUDGE_VERDICT,
+                "context_page",
             ],
         )
         self.assertEqual(

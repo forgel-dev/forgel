@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from forgel import command_output, git_ops, transcripts
+from forgel import settings as settings_store
 from forgel.adopt import add_repository, adopt_repository
 from forgel.artifacts import write_text
 from forgel.coding_agent import (
@@ -1747,7 +1748,7 @@ class CodingAgentTest(unittest.TestCase):
                 "FORGEL_CONTEXT_WINDOW": str(window),
                 "FORGEL_TOKENIZER": "heuristic",
             },
-        ):
+        ), settings_store.use_home(self.home):
             result = CodingAgent(self.settings, self.ledger, client).run(
                 self.project, stored, log=lambda _m: None
             )

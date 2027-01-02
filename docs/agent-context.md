@@ -271,9 +271,11 @@ oversized part and its measured size instead of the model service's rejection.
 A task that continues work carried over from superseded tasks reaches the role
 with a usable summary of that work, produced when the request is built: it names
 which earlier tasks were superseded, the files carried into the task's change
-set, the state reached, the actions taken and the work that remains, and it
-never pastes the earlier specification, recorded state or diff whole. Material
-it leaves out stays stored in full and is readable page by page.
+set, the state reached, the actions taken and the work that remains. A record
+too large to show whole is summarised instead of pasting the earlier
+specification, recorded state and diff whole; a record short enough to show as
+it was recorded stays as recorded. Material left out of the summary stays
+stored in full and is readable page by page, tail included.
 
 ## Keeping this statement and the engine in agreement
 

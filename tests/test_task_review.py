@@ -1969,7 +1969,7 @@ class TaskReviewTest(unittest.TestCase):
         _messages, tools = client.gate_requests[0]
         self.assertEqual(
             [tool["function"]["name"] for tool in tools],
-            ["agree", "return"],
+            ["agree", "return", "context_page"],
         )
         stored = get_task(self.layout, task["id"])
         assert stored is not None

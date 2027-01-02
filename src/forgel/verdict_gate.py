@@ -414,25 +414,24 @@ def verdict_gate_declaration(kind: str) -> ActionDeclaration:
             decision=True,
         ),
     ]
-    if kind == "audit":
-        actions.append(
-            Action(
-                "context_page",
-                "Read one page of a paged context item when the first page "
-                "is not enough.",
-                {
-                    "key": {
-                        "type": "string",
-                        "description": "Context item key from the manifest.",
-                    },
-                    "page": {
-                        "type": "integer",
-                        "description": "1-based page number.",
-                    },
+    actions.append(
+        Action(
+            "context_page",
+            "Read one page of a paged context item when the first page "
+            "is not enough.",
+            {
+                "key": {
+                    "type": "string",
+                    "description": "Context item key from the manifest.",
                 },
-                ["key", "page"],
-            )
+                "page": {
+                    "type": "integer",
+                    "description": "1-based page number.",
+                },
+            },
+            ["key", "page"],
         )
+    )
     return ActionDeclaration(actions)
 
 
@@ -882,6 +881,13 @@ def judge_verdict(
     conversation = list(messages)
     finding_count = len(gate_findings(kind, result))
     native = supports_native_tools(client)
+
+    def read_context(key: str, page: Any) -> str:
+        if page_reader is not None:
+            return page_reader(key, page)
+        from .context_window import read_stored_page
+
+        return read_stored_page(key, page)
     if native:
         complete_with_tools = call_with_tools or (
             lambda conversation, tools, model: client.complete_with_tools(
@@ -936,11 +942,7 @@ def judge_verdict(
                 if action.name == "context_page":
                     page_requested = True
                     key = str(action.arguments.get("key") or "").strip()
-                    text = (
-                        page_reader(key, action.arguments.get("page"))
-                        if page_reader is not None
-                        else "call failed: no paged context is available"
-                    )
+                    text = read_context(key, action.arguments.get("page"))
                     conversation.append(
                         ModelMessage("tool", text, tool_call_id=call_id)
                     )
@@ -1018,11 +1020,7 @@ def judge_verdict(
                 if action.name == "context_page":
                     page_requested = True
                     key = str(action.arguments.get("key") or "").strip()
-                    text = (
-                        page_reader(key, action.arguments.get("page"))
-                        if page_reader is not None
-                        else "call failed: no paged context is available"
-                    )
+                    text = read_context(key, action.arguments.get("page"))
                     conversation.append(
                         ModelMessage(
                             "user", f"Result of context_page:\n{text}"

@@ -18,9 +18,16 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from . import activity, git_ops
+from .context_window import read_stored_page
 from .model import ModelClient, ModelMessage, project_model_name
 from .model_output import json_objects
-from .native_tools import Action, ActionDeclaration, DecisionRule, run_decision
+from .native_tools import (
+    Action,
+    ActionDeclaration,
+    DecisionRule,
+    context_page_action,
+    run_decision,
+)
 from .presets import PresetError, load_presets, write_version
 from .program_manifest import entries as manifest_entries
 
@@ -328,7 +335,8 @@ PRERELEASE_DECLARATION = ActionDeclaration(
             },
             ["replacements"],
             decision=True,
-        )
+        ),
+        context_page_action(),
     ]
 )
 
@@ -390,6 +398,10 @@ def _native_replacements(
         return items, ""
 
     def dispatch(name: str, arguments: Mapping[str, Any]) -> str:
+        if name == "context_page":
+            return read_stored_page(
+                arguments.get("key"), arguments.get("page")
+            )
         return f"call failed: unknown action {name!r}"
 
     return run_decision(

@@ -332,6 +332,7 @@ def planner_correction_declaration() -> ActionDeclaration:
                 ["product_question", "product_options"],
                 decision=True,
             ),
+            context_page_action(),
         ]
     )
 
@@ -2465,6 +2466,17 @@ def plan_project(
                 title=plan_goal,
             ),
         )
+        def correction_dispatch(
+            name: str, arguments: Mapping[str, Any]
+        ) -> str:
+            if name == "context_page":
+                return read_page(
+                    ContextWindow([]),
+                    arguments.get("key"),
+                    arguments.get("page"),
+                )
+            return "call failed: action is not executable in this stage"
+
         try:
             data = run_decision(
                 correction_client,
@@ -2474,9 +2486,7 @@ def plan_project(
                     from_call=correction_from_call,
                     from_text=correction_from_text,
                 ),
-                lambda _name, _args: (
-                    "call failed: action is not executable in this stage"
-                ),
+                correction_dispatch,
                 model=project_model_name(layout.control),
             )
         except ModelError as exc:

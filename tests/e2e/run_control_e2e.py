@@ -454,7 +454,7 @@ class LongOutputModelClient(ScriptedModelClient):
             for message in messages[1:]
         )
         if handoff_present:
-            if len(messages) == 2:
+            if messages and _HANDOFF_MARKER in str(messages[-1].content):
                 self.handoff_sessions += 1
                 if self.handoff_sessions > 1:
                     return self._answer(
