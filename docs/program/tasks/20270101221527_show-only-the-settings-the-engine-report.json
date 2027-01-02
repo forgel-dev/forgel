@@ -105,7 +105,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -122,11 +122,15 @@
     {
       "status": "running",
       "at": "2027-01-02T01:14:38+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-02T01:19:32+00:00"
     }
   ],
   "created_at": "2027-01-01T22:15:28+00:00",
   "started_at": "2027-01-02T01:08:30+00:00",
-  "finished_at": "2027-01-02T01:14:37+00:00",
+  "finished_at": "2027-01-02T01:19:32+00:00",
   "result": {
     "summary": "The client now derives the unconfigured settings only from what the running engine's configuration report marks as missing or unusable. Requirement entries that the engine marks as satisfied are no longer added to the missing list or shown as missing explanations, so a fresh engine whose report marks the model service address and model name as satisfied and only the model key as missing now names only the model key in the opening notice, the free-text explanation and the unavailable-command explanation, in every session language. Wording used when the report marks the model service address or model name as missing no longer states that those settings have defaults or stored values. The unit-test engine stand-in now reports every required setting with its own satisfaction state, and new tests cover a mixed satisfied/unsatisfied report, an empty missing report, the stand-in's fresh report, and the no-defaults wording. README and the engine contract documentation were updated to match the delivered behaviour.",
     "files_changed": [
