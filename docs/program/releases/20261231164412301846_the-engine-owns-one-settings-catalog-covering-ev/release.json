@@ -11,6 +11,7 @@
   "tasks": [
     "20270101172353_keep-every-model-request-inside-the-mode",
     "20270101180641_send-the-engine-s-model-request-to-the-c",
+    "20270101221527_show-only-the-settings-the-engine-report",
     "20261231181951_give-the-engine-one-settings-catalog-and",
     "20270101171658_record-the-owner-s-prohibition-on-durati",
     "20261231181951_expose-settings-list-get-set-and-unset-t",
@@ -87,7 +88,7 @@
   "control_push": {},
   "finalized_at": "",
   "detail": "replanned",
-  "revision": 20,
+  "revision": 21,
   "state_history": [
     {
       "status": "planned",

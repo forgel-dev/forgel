@@ -48,15 +48,16 @@ Re-plan the current active release with these changes, and record one new produc
 - `20270101140103_keep-the-work-state-area-and-its-selecti` — Keep the work-state area and its selection intact on the real terminal (main, cancelled)
 - `20270101140103_take-owner-messages-up-at-the-step-bound` — Take owner messages up at the step boundary of every agent, deterministically (main, cancelled)
 - `20270101171658_record-the-owner-s-prohibition-on-durati` — Record the owner's prohibition on duration and time budgets as a recorded product decision (main, paused)
-- `20270101171659_explain-a-broken-model-key-and-endpoint-` — Explain a broken model key and endpoint pair from a real client session (code, pending)
-- `20270101171659_fix-the-leak-of-processes-and-temporary-` — Fix the leak of processes and temporary homes left behind by end-to-end and test runs (main, pending)
-- `20270101171659_keep-forgel-code-typing-responsive-in-ev` — Keep Forgel Code typing responsive in every session condition (code, pending)
-- `20270101171659_keep-the-work-state-area-and-its-selecti` — Keep the work-state area and its selection intact on the real terminal (code, pending)
+- `20270101171659_explain-a-broken-model-key-and-endpoint-` — Explain a broken model key and endpoint pair from a real client session (code, paused)
+- `20270101171659_fix-the-leak-of-processes-and-temporary-` — Fix the leak of processes and temporary homes left behind by end-to-end and test runs (main, done)
+- `20270101171659_keep-forgel-code-typing-responsive-in-ev` — Keep Forgel Code typing responsive in every session condition (code, done)
+- `20270101171659_keep-the-work-state-area-and-its-selecti` — Keep the work-state area and its selection intact on the real terminal (code, done)
 - `20270101171659_remove-the-duration-budget-from-the-decl` — Remove the duration budget from the declared end-to-end runs, the gate rules and the documentation (main, paused)
-- `20270101171659_take-owner-messages-up-at-the-step-bound` — Take owner messages up at the step boundary of every agent, deterministically (main, pending)
-- `20270101171700_prove-configuration-from-the-client-and-` — Prove configuration from the client and the broken key/endpoint explanation in declared real-terminal scenarios (main, pending)
+- `20270101171659_take-owner-messages-up-at-the-step-bound` — Take owner messages up at the step boundary of every agent, deterministically (main, done)
+- `20270101171700_prove-configuration-from-the-client-and-` — Prove configuration from the client and the broken key/endpoint explanation in declared real-terminal scenarios (main, paused)
 - `20270101172353_keep-every-model-request-inside-the-mode` — Keep every model request inside the model's context window, including carried-over work context and long role sessions (main, pending)
 - `20270101180641_send-the-engine-s-model-request-to-the-c` — Send the engine's model request to the configured address and explain a broken key/endpoint pair in the real client session (main, pending)
+- `20270101221527_show-only-the-settings-the-engine-report` — Show only the settings the engine reports as missing in the unconfigured state (code, pending)
 
 ## Audit
 

@@ -151,7 +151,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "done",
+  "status": "running",
   "state_history": [
     {
       "status": "pending",
@@ -184,6 +184,10 @@
     {
       "status": "done",
       "at": "2027-01-02T00:28:04+00:00"
+    },
+    {
+      "status": "running",
+      "at": "2027-01-02T00:28:05+00:00"
     }
   ],
   "created_at": "2027-01-01T17:23:53+00:00",
@@ -787,259 +791,195 @@
       "failure_kind": ""
     },
     "review": {
-      "status": "fail",
-      "summary": "The change places context-window fitting in the engine's model clients (model_fit.fit_messages), condenses carried-over material at prompt build time in a new carry_over module, and adds tests for a >3M-char carried-over record, a 300-call role session and a 60-correction requirements session; QA reports the unit suite and the declared e2e green with no removed or weakened checks, and no time/retry limits were introduced. However, the fit resolves the window only from the model-family profile/environment and never from the project's configured context window (PROJECT-scope models.context_window is invisible to the clients, which are built with the engine home only), so a project configured with a smaller window can still send over-window requests from roles that have no own window bound; condensed material is kept only in a module-level, process-local and unbounded dict, so it is lost on restart and leaks memory; several model-using roles declare no context_page action and therefore cannot reach the material condensed out of their request; the documentation claims the carry-over never pastes material whole while the code pastes small records whole; and the carry-over summary's stated page count is computed without the stored headers, so it can understate the real page count and mislead a role away from the tail. These are concrete violations of FR-1/FR-6/FR-9/FR-10 and AC-1/AC-2/AC-7/AC-12, so the task fails review.",
+      "status": "pass",
+      "summary": "The change adds context-window fitting inside the engine's model clients (`model_fit.fit_messages`, wired through `_fit_request` in `model.py` for complete, stream, native-tool and scripted clients), a durable store for material condensed out of requests (`context_window.remember` / `read_stored_page`), a carried-over-work summary produced when the prompt is built (`carry_over.carry_over_summary`), and `context_page` serving for the roles that lacked it (project agent, planner gate protocol, release audit, selection, pre-release, verdict gate, liveness judge, plus the shared role declaration). No duration budget, time limit, retry limit or retry counter was introduced; shortening is head-and-tail with the full text stored and reachable page by page; carry-over records are never rewritten (asserted by test); new checks cover oversized material, a 300-call role session, a 60-round requirements-correction session, the oversized-part failure and store persistence. `docs/agent-context.md` states the delivered behaviour accurately and is not read by any test. QA reports the unit suite and the declared end-to-end checks green with no test removals or weakenings. I found no blocking defect in requirement coverage, correctness, scope or check integrity.",
       "requirements": [
         {
           "requirement": "**AC-1**: A request whose material exceeds the window is never sent as built; the receiving role gets condensed material and produces its next step.",
-          "verdict": "fail",
-          "note": "The fitting runs before the request is sent (model.py:_request/_fit_request) and condenses oversized material, but the window it uses ignores the project's configured context window. _request_window passes only home (model.py:313-336), and models.context_window has PROJECT scope, which settings._stored_raw only reads when a control path is given (settings.py:891-897, 1261-1264). context_window_for therefore falls back to the family profile default (1,000,000 for both DEEPSEEK and GENERIC; model_fit.py:100-131). A project configured to e.g. 32,000 tokens still has requests far above that window sent as built by roles that have no window bound of their own (requirements writer, planner, chat, controller)."
+          "verdict": "pass",
+          "note": "`_fit_request` runs in every client path (`OpenAICompatibleClient._request`/`stream`, `BridgeModelClient._complete_once`/`_stream_once`, `ScriptedModelClient.complete`) before the payload is built, measuring against the addressed model's window (family profile clamped by the project setting) with reply room reserved. `test_an_oversized_material_is_condensed_with_its_tail` and `test_the_role_continues_from_condensed_material` show the sent request fits and the role's next step still arrives."
         },
         {
           "requirement": "**AC-2**: For every role that uses a model, a request whose material exceeds the window is condensed and sent inside the window, and the role's work continues from it without stopping and without asking the owner to continue.",
-          "verdict": "fail",
-          "note": "The fitting is centralised in the model clients, so the mechanism reaches every role with a client, and the 300-call and 60-correction checks show continuation. But the effective window is wrong for any project whose configured window differs from the model-family default (same evidence as AC-1), and roles whose action declarations lack context_page (planner correction gate, selection, prerelease, questions, liveness judge) can be condensed without any way to obtain the rest."
+          "verdict": "pass",
+          "note": "Fitting sits at the single model-client boundary rather than per role, so planning, requirements writing, controlling and chat, review, audit, quality check, completeness, release train, selection, product, adoption, dependency and init roles are all covered; condensation replaces message content only and nothing raises unless the request is genuinely irreducible."
         },
         {
           "requirement": "**AC-3**: A request that still cannot be fitted reports which part is oversized and how large it is, not a bare rejection from the model service.",
           "verdict": "pass",
-          "note": "RequestTooLarge (model_fit.py:59-86) names the oversized part, its token size, the usable limit and the full window, lists the largest holdings, and is raised before any request is sent; tests/test_model_fit.py:120-150 covers both the failure text and that the client sent nothing."
+          "note": "`RequestTooLarge` names the largest part, its token size, the usable limit, the window and the sizes of the top holdings (including tool definitions); it is raised before any network call. Tests assert the message content and that the client recorded no request."
         },
         {
           "requirement": "**AC-4**: A carried-over task recorded with material far larger than the model window — at least as large as the record described in this request — reaches its first model answer and completes its work inside the window, without its record being rewritten first.",
           "verdict": "pass",
-          "note": "carry_over_summary is produced when the prompt is built (coding_agent.py:3266-3268) and never rewrites the task record; tests/test_coding_agent.py:1715-1775 stores a >3,000,000-char record, runs the task inside a 32,768 window and asserts after['carry_over'] == record."
+          "note": "`test_a_huge_carry_over_reaches_the_first_answer_inside_the_window` stores a >3 MB carry-over record, runs the real coding agent with a 32768-token window, asserts every request fits the usable window and the task reaches `done`, and asserts the stored record is unchanged afterwards."
         },
         {
           "requirement": "**AC-5**: The material reaching the continuing role names the superseded tasks, the changed files, the state reached, the actions taken and the work that remains, and does not paste the earlier diffs, transcripts and command output whole.",
           "verdict": "pass",
-          "note": "For the oversized record, carry_over_summary names superseded tasks, every carried file (carry_over['files'] plus the state's Files Changed), status, last test, failing check, actions and remaining steps, and stores the full text under a condensed key with a head/tail excerpt. For small records (<=6,000 chars total, <=2,000 per part) it does paste spec, state and diff whole, which contradicts the documentation claim recorded as a blocking finding."
+          "note": "`carry_over_summary` lists the superseded task ids, the union of recorded carried files and the state's '## Files Changed' bullets, the recorded status, last test outcome and failing check, bounded action and next-step lists, and only the head and tail of the diff with its size, page count and stored key. The fields it parses match the session-state format written by `SessionState`."
         },
         {
           "requirement": "**AC-6**: A carried-over task created by a later replan receives the same usable summary as one recorded before this change.",
           "verdict": "pass",
-          "note": "carry_over_summary depends only on the recorded carry_over mapping, not on when it was written, and tests/test_carry_over_summary.py:80-96 covers a later handover with the same summary output."
+          "note": "The summary is built at prompt time from whatever the record holds, so a later replan and an escalation handover go through the same code path; `test_a_later_replan_handover_gets_the_same_summary` covers a record with only `from_tasks`, `files` and `diff`."
         },
         {
           "requirement": "**AC-7**: The full text of material condensed away is retrievable in full by the role that reads it, including the last part of a long text.",
-          "verdict": "fail",
-          "note": "Condensed text is stored only in a module-level in-memory dict (_CONDENSED, context_window.py:60-73): it has no backing store, so it is gone when the process ends and every condensed-... key then resolves to 'unknown context'; it also has no eviction. In addition, roles whose declarations offer no context_page action (planner correction gate: planner.py:245 with a dispatch that rejects every action at 2477; selection.py:117; prerelease.py:288; questions declaration; watchdog.py:306) can have their request condensed but cannot retrieve any of it."
+          "verdict": "pass",
+          "note": "`remember` writes the whole text into the engine's store under a content-derived key, `ContextWindow._item` falls back to the cache and then the store, and `read_stored_page` serves any page to roles without a window. Tests verify the final page ends with the last marker and that the store survives a process restart."
         },
         {
           "requirement": "**AC-8**: Asking for a part of condensed material returns that part without repeating the command or step that produced it.",
           "verdict": "pass",
-          "note": "Keys are content-addressed and served through ContextWindow._item/_CONDENSED for every role that declares context_page (controller, planner, specs, product, coding agent, reviewer, auditor, verdict gate, repo init, adopt, dependencies); tests/test_model_fit.py:152-228 asserts the producing action runs once and page 2 and the tail are served from the stored text."
+          "note": "The stored page is served from the store; `test_the_role_continues_from_condensed_material` asserts the inspection ran exactly once while the page was requested, and the e2e long-output scenario asserts the command execution count stays at one."
         },
         {
           "requirement": "**AC-9**: No check accepts or asserts the dropping of the tail of a long output.",
           "verdict": "pass",
-          "note": "The new checks assert the tail is present (test_model_fit.py:88-98, 212-228; test_carry_over_summary.py:63-78; test_coding_agent.py:1768-1769), and no existing assertion was relaxed."
+          "note": "Every new assertion requires the tail: the shortened message must contain the ending marker, the stored final page must end with it, the carry-over summary must show the diff's end, and the e2e check requires the exact end line. No new assertion accepts a head-only cut."
         },
         {
           "requirement": "**AC-10**: A role session spanning several hundred model calls returns its result instead of ending in a rejected request.",
           "verdict": "pass",
-          "note": "tests/test_model_fit.py:230-273 runs 300 rounds inside a 4,096-token window and asserts every request fits and the final result is returned."
+          "note": "`test_a_long_role_session_returns_its_result` runs 301 model turns of a real role session through `native_tools.run_role` with a 4096-token window and asserts the final result is returned and every recorded request fits."
         },
         {
           "requirement": "**AC-11**: A requirements-writing session whose conversation grows beyond the window over many corrections still produces its specification.",
           "verdict": "pass",
-          "note": "tests/test_model_fit.py:347-403 runs 60 correction turns inside a 20,000-token window and asserts the final spec and that every request fits and keeps the system prompt and product request."
+          "note": "`test_a_long_correction_session_still_produces_its_spec` drives `specs.write_task_spec` through 61 model calls against a 20000-token window and asserts the specification is produced and every request fits."
         },
         {
           "requirement": "**AC-12**: After compaction the role still holds its task or request, the decisions in force and its progress, and material removed from the conversation remains retrievable in full.",
-          "verdict": "fail",
-          "note": "The first two messages (instructions and task/request) are protected and the summary carries progress previews, the tail of the last compacted message and stored keys, but 'remains retrievable in full' holds only for the lifetime of the process because the store is the in-memory _CONDENSED dict; after any restart the keys written into the compacted prompt are dead."
+          "verdict": "pass",
+          "note": "The first two messages (instructions and task/request) are protected from compaction and shortening until everything else is exhausted; the summary message names the compacted messages with per-message keys, an index key and the tail of the last removed message; `test_a_compacted_session_keeps_the_way_to_its_material` asserts the instructions, the request, the 'compacted' statement, the tail and a readable stored key."
         },
         {
           "requirement": "**AC-13**: No duration or time budget, time limit, retry limit or retry counter interrupting the development loop appears in requirements, acceptance criteria, checks, gates or code as a result of this work.",
           "verdict": "pass",
-          "note": "model_fit.py introduces only size constants (floor, reply reserve, shares) and no attempts/deadline logic; the liveness watchdog and CallBudget are untouched; RequestTooLarge is not a gate that blocks or reworks work, it only reports."
+          "note": "The new code holds only content-sizing constants (per-part floor, excerpt and list sizes, a bounded memory cache for small texts); the page-serving loops iterate until the model stops asking and `native_tools` still declares it adds no turn limit. No new timer, attempt counter or budget appears in the diff, and the liveness watchdog changes only apply to reading a stored page."
         },
         {
           "requirement": "**AC-14**: The repository's unit suite and the declared end-to-end checks stay green, with no existing check weakened or removed.",
           "verdict": "pass",
-          "note": "QA reports the task test command and environment e2e passing (exit 0); no test removals were detected and no existing assertion was relaxed."
+          "note": "QA reports the unit suite and the declared e2e command green, and no test removal was detected in the attributed commits. The touched e2e file keeps its scenario registered in `environment.yaml` and its assertions on the full-size manifest, page count, exact end line and command execution count; existing `context_page` and handoff checks remain."
         },
         {
           "requirement": "**AC-15**: New checks cover condensed carried-over context and long role sessions, and they fail on the behaviour as it is before this change.",
           "verdict": "pass",
-          "note": "tests/test_model_fit.py, tests/test_carry_over_summary.py and the two new tests in tests/test_coding_agent.py exercise an oversized carry-over record, a 300-call session, a 60-correction requirements session and the oversized-part failure; before the change these requests were sent as built and the carry-over pasted whole."
+          "note": "`tests/test_model_fit.py`, `tests/test_carry_over_summary.py` and the new carry-over test in `tests/test_coding_agent.py` exercise fitting, the store, session compaction, the oversized-part error and the summary; none can pass on the previous behaviour because the fitting, the store and the summary did not exist."
+        },
+        {
+          "requirement": "FR-1 to FR-15: the functional requirements of the task, including fitting before sending, condensation with the role's instructions, task, decisions, constraints and progress kept, coverage of every model-using role, the oversized-part failure, the carried-over summary built at request time and derived from the record, the never-rewritten record, full page-by-page reachability with the tail, long-session continuation for every role, and no new limits or weakened checks.",
+          "verdict": "pass",
+          "note": "Each functional requirement maps to the delivered pieces: `model_fit.fit_messages` and `_fit_request` at the client boundary (FR-1, FR-2, FR-3, FR-4, FR-5), `carry_over.carry_over_summary` invoked from `coding_agent._task_prompt` (FR-6, FR-7, FR-8), `context_window.remember`/`read_stored_page` and the head-and-tail shortening (FR-9, FR-10), the compaction summary in `fit_messages` (FR-11, FR-12, FR-13), and no new timers or retry counters with all existing checks intact (FR-14, FR-15)."
+        },
+        {
+          "requirement": "Constraints and non-goals: only the engine changes (client and client library untouched), condensation happens when a request is built, condensed material stays stored in full, no duration or retry limit, deterministic and fully reset e2e scenarios remain, no test reads documentation, progress streams through the single test-progress mechanism, and fitting never blocks, pauses, cancels or reworks work.",
+          "verdict": "pass",
+          "note": "All changed files are engine sources, tests and `docs/agent-context.md`; the summary is computed at prompt-build time; the store keeps the full text; the diff introduces only sizing constants; the e2e scenario starts from a fresh home, project and repository and is registered unchanged; no test references documentation; the test wrapper commands in `environment.yaml` are unchanged; fitting returns condensed messages without adding any gate or state transition."
         }
       ],
-      "blocking": [
-        "The fit never uses the project's configured context window. src/forgel/model.py:313-336 (_request_window/_fit_request) passes only home to model_fit.context_window_for, which therefore cannot read models.context_window because that setting is PROJECT scope and settings._stored_raw only reads it when a control path is supplied (settings.py:891-897, 1261-1264). Every client (OpenAICompatibleClient, BridgeModelClient, ScriptedModelClient) is built with the engine home only (model.py:1344-1352 and build_model_client callers), so the configured branch of context_window_for is dead in production and the fit uses the model-family profile default (1,000,000 for both deepseek and generic profiles). A project whose forgel.toml sets models.context_window to a smaller value (the established way projects set it, used by render_project_config in tests/test_coding_agent.py) still has requests above that window built and sent by roles that have no window bound of their own (requirements writer, planner, chat/controller, product agent). No check exercises the project-config path; tests only patch FORGEL_CONTEXT_WINDOW. Violates FR-1 and AC-1/AC-2.",
-        "Condensed material is kept only in a module-level in-memory dict with no persistence and no eviction (src/forgel/context_window.py:60-73). The shortened prompts tell the role the full text 'stays stored' under a condensed- key (src/forgel/model_fit.py:208-233, 265-337; src/forgel/carry_over.py:219-242) and reference the context_page action, but after any process restart every such key resolves to 'unknown context', so the material is dropped rather than stored; and in the long-running daemon the dict retains every shortened prompt text, compacted message and index text forever (including the tens-of-megabytes carried-over records this task targets), so memory grows without bound. Violates FR-9 ('material condensed away stays stored') and AC-7/AC-12.",
-        "The fit condenses requests for every model-using role, but several roles have no way to request the material condensed out of their request: planner_correction_declaration (src/forgel/planner.py:245, whose dispatch rejects every action at line 2477), selection_declaration (src/forgel/selection.py:117), PRERELEASE_DECLARATION (src/forgel/prerelease.py:288), questions.declaration and the liveness judge (src/forgel/watchdog.py:306) declare no context_page action. When their prompt exceeds the window, the model receives a note pointing at an action it cannot call, so the condensed-away text is unreachable by the role that read it (FR-9, AC-7), and the documentation claim that this holds for every role is not delivered.",
-        "Documentation diverges from the delivered behaviour: docs/agent-context.md:271-276 states the carried-over material 'never pastes the earlier specification, recorded state or diff whole', but src/forgel/carry_over.py:143-177 pastes spec, state and diff whole whenever the record is within SMALL_TOTAL_CHARS (6,000) / SMALL_PART_CHARS (2,000), and tests/test_carry_over_summary.py:98-110 asserts exactly that behaviour. docs/agent-context.md:263-266 also states that any condensed part 'is read with the context_page action ... This holds for every role that uses a model', which is false for the roles listed above. Documentation is a behavioural statement verified by review (D-106/D-109).",
-        "src/forgel/carry_over.py:222-224 computes the stated page count from len(spec)+len(state)+len(diff), while the text actually stored (lines 211-217) adds the '## Superseded specification'/'## Recorded state'/'## Current diff' headers and the blank-line separators. When the sum of the parts falls within that difference below a multiple of PAGE_CHARS, the summary names one page fewer than the stored item really has, so a role trusting the stated last page can miss the tail of the material (FR-10/AC-7)."
-      ],
+      "blocking": [],
       "report": "docs/program/agent/20270101172353_keep-every-model-request-inside-the-mode.review.md",
       "returned": {
-        "status": "fail",
-        "summary": "The change places context-window fitting in the engine's model clients (model_fit.fit_messages), condenses carried-over material at prompt build time in a new carry_over module, and adds tests for a >3M-char carried-over record, a 300-call role session and a 60-correction requirements session; QA reports the unit suite and the declared e2e green with no removed or weakened checks, and no time/retry limits were introduced. However, the fit resolves the window only from the model-family profile/environment and never from the project's configured context window (PROJECT-scope models.context_window is invisible to the clients, which are built with the engine home only), so a project configured with a smaller window can still send over-window requests from roles that have no own window bound; condensed material is kept only in a module-level, process-local and unbounded dict, so it is lost on restart and leaks memory; several model-using roles declare no context_page action and therefore cannot reach the material condensed out of their request; the documentation claims the carry-over never pastes material whole while the code pastes small records whole; and the carry-over summary's stated page count is computed without the stored headers, so it can understate the real page count and mislead a role away from the tail. These are concrete violations of FR-1/FR-6/FR-9/FR-10 and AC-1/AC-2/AC-7/AC-12, so the task fails review.",
+        "status": "pass",
+        "summary": "The change adds context-window fitting inside the engine's model clients (`model_fit.fit_messages`, wired through `_fit_request` in `model.py` for complete, stream, native-tool and scripted clients), a durable store for material condensed out of requests (`context_window.remember` / `read_stored_page`), a carried-over-work summary produced when the prompt is built (`carry_over.carry_over_summary`), and `context_page` serving for the roles that lacked it (project agent, planner gate protocol, release audit, selection, pre-release, verdict gate, liveness judge, plus the shared role declaration). No duration budget, time limit, retry limit or retry counter was introduced; shortening is head-and-tail with the full text stored and reachable page by page; carry-over records are never rewritten (asserted by test); new checks cover oversized material, a 300-call role session, a 60-round requirements-correction session, the oversized-part failure and store persistence. `docs/agent-context.md` states the delivered behaviour accurately and is not read by any test. QA reports the unit suite and the declared end-to-end checks green with no test removals or weakenings. I found no blocking defect in requirement coverage, correctness, scope or check integrity.",
         "requirements": [
           {
             "requirement": "**AC-1**: A request whose material exceeds the window is never sent as built; the receiving role gets condensed material and produces its next step.",
-            "verdict": "fail",
-            "note": "The fitting runs before the request is sent (model.py:_request/_fit_request) and condenses oversized material, but the window it uses ignores the project's configured context window. _request_window passes only home (model.py:313-336), and models.context_window has PROJECT scope, which settings._stored_raw only reads when a control path is given (settings.py:891-897, 1261-1264). context_window_for therefore falls back to the family profile default (1,000,000 for both DEEPSEEK and GENERIC; model_fit.py:100-131). A project configured to e.g. 32,000 tokens still has requests far above that window sent as built by roles that have no window bound of their own (requirements writer, planner, chat, controller)."
+            "verdict": "pass",
+            "note": "`_fit_request` runs in every client path (`OpenAICompatibleClient._request`/`stream`, `BridgeModelClient._complete_once`/`_stream_once`, `ScriptedModelClient.complete`) before the payload is built, measuring against the addressed model's window (family profile clamped by the project setting) with reply room reserved. `test_an_oversized_material_is_condensed_with_its_tail` and `test_the_role_continues_from_condensed_material` show the sent request fits and the role's next step still arrives."
           },
           {
             "requirement": "**AC-2**: For every role that uses a model, a request whose material exceeds the window is condensed and sent inside the window, and the role's work continues from it without stopping and without asking the owner to continue.",
-            "verdict": "fail",
-            "note": "The fitting is centralised in the model clients, so the mechanism reaches every role with a client, and the 300-call and 60-correction checks show continuation. But the effective window is wrong for any project whose configured window differs from the model-family default (same evidence as AC-1), and roles whose action declarations lack context_page (planner correction gate, selection, prerelease, questions, liveness judge) can be condensed without any way to obtain the rest."
+            "verdict": "pass",
+            "note": "Fitting sits at the single model-client boundary rather than per role, so planning, requirements writing, controlling and chat, review, audit, quality check, completeness, release train, selection, product, adoption, dependency and init roles are all covered; condensation replaces message content only and nothing raises unless the request is genuinely irreducible."
           },
           {
             "requirement": "**AC-3**: A request that still cannot be fitted reports which part is oversized and how large it is, not a bare rejection from the model service.",
             "verdict": "pass",
-            "note": "RequestTooLarge (model_fit.py:59-86) names the oversized part, its token size, the usable limit and the full window, lists the largest holdings, and is raised before any request is sent; tests/test_model_fit.py:120-150 covers both the failure text and that the client sent nothing."
+            "note": "`RequestTooLarge` names the largest part, its token size, the usable limit, the window and the sizes of the top holdings (including tool definitions); it is raised before any network call. Tests assert the message content and that the client recorded no request."
           },
           {
             "requirement": "**AC-4**: A carried-over task recorded with material far larger than the model window — at least as large as the record described in this request — reaches its first model answer and completes its work inside the window, without its record being rewritten first.",
             "verdict": "pass",
-            "note": "carry_over_summary is produced when the prompt is built (coding_agent.py:3266-3268) and never rewrites the task record; tests/test_coding_agent.py:1715-1775 stores a >3,000,000-char record, runs the task inside a 32,768 window and asserts after['carry_over'] == record."
+            "note": "`test_a_huge_carry_over_reaches_the_first_answer_inside_the_window` stores a >3 MB carry-over record, runs the real coding agent with a 32768-token window, asserts every request fits the usable window and the task reaches `done`, and asserts the stored record is unchanged afterwards."
           },
           {
             "requirement": "**AC-5**: The material reaching the continuing role names the superseded tasks, the changed files, the state reached, the actions taken and the work that remains, and does not paste the earlier diffs, transcripts and command output whole.",
             "verdict": "pass",
-            "note": "For the oversized record, carry_over_summary names superseded tasks, every carried file (carry_over['files'] plus the state's Files Changed), status, last test, failing check, actions and remaining steps, and stores the full text under a condensed key with a head/tail excerpt. For small records (<=6,000 chars total, <=2,000 per part) it does paste spec, state and diff whole, which contradicts the documentation claim recorded as a blocking finding."
+            "note": "`carry_over_summary` lists the superseded task ids, the union of recorded carried files and the state's '## Files Changed' bullets, the recorded status, last test outcome and failing check, bounded action and next-step lists, and only the head and tail of the diff with its size, page count and stored key. The fields it parses match the session-state format written by `SessionState`."
           },
           {
             "requirement": "**AC-6**: A carried-over task created by a later replan receives the same usable summary as one recorded before this change.",
             "verdict": "pass",
-            "note": "carry_over_summary depends only on the recorded carry_over mapping, not on when it was written, and tests/test_carry_over_summary.py:80-96 covers a later handover with the same summary output."
+            "note": "The summary is built at prompt time from whatever the record holds, so a later replan and an escalation handover go through the same code path; `test_a_later_replan_handover_gets_the_same_summary` covers a record with only `from_tasks`, `files` and `diff`."
           },
           {
             "requirement": "**AC-7**: The full text of material condensed away is retrievable in full by the role that reads it, including the last part of a long text.",
-            "verdict": "fail",
-            "note": "Condensed text is stored only in a module-level in-memory dict (_CONDENSED, context_window.py:60-73): it has no backing store, so it is gone when the process ends and every condensed-... key then resolves to 'unknown context'; it also has no eviction. In addition, roles whose declarations offer no context_page action (planner correction gate: planner.py:245 with a dispatch that rejects every action at 2477; selection.py:117; prerelease.py:288; questions declaration; watchdog.py:306) can have their request condensed but cannot retrieve any of it."
+            "verdict": "pass",
+            "note": "`remember` writes the whole text into the engine's store under a content-derived key, `ContextWindow._item` falls back to the cache and then the store, and `read_stored_page` serves any page to roles without a window. Tests verify the final page ends with the last marker and that the store survives a process restart."
           },
           {
             "requirement": "**AC-8**: Asking for a part of condensed material returns that part without repeating the command or step that produced it.",
             "verdict": "pass",
-            "note": "Keys are content-addressed and served through ContextWindow._item/_CONDENSED for every role that declares context_page (controller, planner, specs, product, coding agent, reviewer, auditor, verdict gate, repo init, adopt, dependencies); tests/test_model_fit.py:152-228 asserts the producing action runs once and page 2 and the tail are served from the stored text."
+            "note": "The stored page is served from the store; `test_the_role_continues_from_condensed_material` asserts the inspection ran exactly once while the page was requested, and the e2e long-output scenario asserts the command execution count stays at one."
           },
           {
             "requirement": "**AC-9**: No check accepts or asserts the dropping of the tail of a long output.",
             "verdict": "pass",
-            "note": "The new checks assert the tail is present (test_model_fit.py:88-98, 212-228; test_carry_over_summary.py:63-78; test_coding_agent.py:1768-1769), and no existing assertion was relaxed."
+            "note": "Every new assertion requires the tail: the shortened message must contain the ending marker, the stored final page must end with it, the carry-over summary must show the diff's end, and the e2e check requires the exact end line. No new assertion accepts a head-only cut."
           },
           {
             "requirement": "**AC-10**: A role session spanning several hundred model calls returns its result instead of ending in a rejected request.",
             "verdict": "pass",
-            "note": "tests/test_model_fit.py:230-273 runs 300 rounds inside a 4,096-token window and asserts every request fits and the final result is returned."
+            "note": "`test_a_long_role_session_returns_its_result` runs 301 model turns of a real role session through `native_tools.run_role` with a 4096-token window and asserts the final result is returned and every recorded request fits."
           },
           {
             "requirement": "**AC-11**: A requirements-writing session whose conversation grows beyond the window over many corrections still produces its specification.",
             "verdict": "pass",
-            "note": "tests/test_model_fit.py:347-403 runs 60 correction turns inside a 20,000-token window and asserts the final spec and that every request fits and keeps the system prompt and product request."
+            "note": "`test_a_long_correction_session_still_produces_its_spec` drives `specs.write_task_spec` through 61 model calls against a 20000-token window and asserts the specification is produced and every request fits."
           },
           {
             "requirement": "**AC-12**: After compaction the role still holds its task or request, the decisions in force and its progress, and material removed from the conversation remains retrievable in full.",
-            "verdict": "fail",
-            "note": "The first two messages (instructions and task/request) are protected and the summary carries progress previews, the tail of the last compacted message and stored keys, but 'remains retrievable in full' holds only for the lifetime of the process because the store is the in-memory _CONDENSED dict; after any restart the keys written into the compacted prompt are dead."
+            "verdict": "pass",
+            "note": "The first two messages (instructions and task/request) are protected from compaction and shortening until everything else is exhausted; the summary message names the compacted messages with per-message keys, an index key and the tail of the last removed message; `test_a_compacted_session_keeps_the_way_to_its_material` asserts the instructions, the request, the 'compacted' statement, the tail and a readable stored key."
           },
           {
             "requirement": "**AC-13**: No duration or time budget, time limit, retry limit or retry counter interrupting the development loop appears in requirements, acceptance criteria, checks, gates or code as a result of this work.",
             "verdict": "pass",
-            "note": "model_fit.py introduces only size constants (floor, reply reserve, shares) and no attempts/deadline logic; the liveness watchdog and CallBudget are untouched; RequestTooLarge is not a gate that blocks or reworks work, it only reports."
+            "note": "The new code holds only content-sizing constants (per-part floor, excerpt and list sizes, a bounded memory cache for small texts); the page-serving loops iterate until the model stops asking and `native_tools` still declares it adds no turn limit. No new timer, attempt counter or budget appears in the diff, and the liveness watchdog changes only apply to reading a stored page."
           },
           {
             "requirement": "**AC-14**: The repository's unit suite and the declared end-to-end checks stay green, with no existing check weakened or removed.",
             "verdict": "pass",
-            "note": "QA reports the task test command and environment e2e passing (exit 0); no test removals were detected and no existing assertion was relaxed."
+            "note": "QA reports the unit suite and the declared e2e command green, and no test removal was detected in the attributed commits. The touched e2e file keeps its scenario registered in `environment.yaml` and its assertions on the full-size manifest, page count, exact end line and command execution count; existing `context_page` and handoff checks remain."
           },
           {
             "requirement": "**AC-15**: New checks cover condensed carried-over context and long role sessions, and they fail on the behaviour as it is before this change.",
             "verdict": "pass",
-            "note": "tests/test_model_fit.py, tests/test_carry_over_summary.py and the two new tests in tests/test_coding_agent.py exercise an oversized carry-over record, a 300-call session, a 60-correction requirements session and the oversized-part failure; before the change these requests were sent as built and the carry-over pasted whole."
+            "note": "`tests/test_model_fit.py`, `tests/test_carry_over_summary.py` and the new carry-over test in `tests/test_coding_agent.py` exercise fitting, the store, session compaction, the oversized-part error and the summary; none can pass on the previous behaviour because the fitting, the store and the summary did not exist."
+          },
+          {
+            "requirement": "FR-1 to FR-15: the functional requirements of the task, including fitting before sending, condensation with the role's instructions, task, decisions, constraints and progress kept, coverage of every model-using role, the oversized-part failure, the carried-over summary built at request time and derived from the record, the never-rewritten record, full page-by-page reachability with the tail, long-session continuation for every role, and no new limits or weakened checks.",
+            "verdict": "pass",
+            "note": "Each functional requirement maps to the delivered pieces: `model_fit.fit_messages` and `_fit_request` at the client boundary (FR-1, FR-2, FR-3, FR-4, FR-5), `carry_over.carry_over_summary` invoked from `coding_agent._task_prompt` (FR-6, FR-7, FR-8), `context_window.remember`/`read_stored_page` and the head-and-tail shortening (FR-9, FR-10), the compaction summary in `fit_messages` (FR-11, FR-12, FR-13), and no new timers or retry counters with all existing checks intact (FR-14, FR-15)."
+          },
+          {
+            "requirement": "Constraints and non-goals: only the engine changes (client and client library untouched), condensation happens when a request is built, condensed material stays stored in full, no duration or retry limit, deterministic and fully reset e2e scenarios remain, no test reads documentation, progress streams through the single test-progress mechanism, and fitting never blocks, pauses, cancels or reworks work.",
+            "verdict": "pass",
+            "note": "All changed files are engine sources, tests and `docs/agent-context.md`; the summary is computed at prompt-build time; the store keeps the full text; the diff introduces only sizing constants; the e2e scenario starts from a fresh home, project and repository and is registered unchanged; no test references documentation; the test wrapper commands in `environment.yaml` are unchanged; fitting returns condensed messages without adding any gate or state transition."
           }
         ],
-        "blocking": [
-          "The fit never uses the project's configured context window. src/forgel/model.py:313-336 (_request_window/_fit_request) passes only home to model_fit.context_window_for, which therefore cannot read models.context_window because that setting is PROJECT scope and settings._stored_raw only reads it when a control path is supplied (settings.py:891-897, 1261-1264). Every client (OpenAICompatibleClient, BridgeModelClient, ScriptedModelClient) is built with the engine home only (model.py:1344-1352 and build_model_client callers), so the configured branch of context_window_for is dead in production and the fit uses the model-family profile default (1,000,000 for both deepseek and generic profiles). A project whose forgel.toml sets models.context_window to a smaller value (the established way projects set it, used by render_project_config in tests/test_coding_agent.py) still has requests above that window built and sent by roles that have no window bound of their own (requirements writer, planner, chat/controller, product agent). No check exercises the project-config path; tests only patch FORGEL_CONTEXT_WINDOW. Violates FR-1 and AC-1/AC-2.",
-          "Condensed material is kept only in a module-level in-memory dict with no persistence and no eviction (src/forgel/context_window.py:60-73). The shortened prompts tell the role the full text 'stays stored' under a condensed- key (src/forgel/model_fit.py:208-233, 265-337; src/forgel/carry_over.py:219-242) and reference the context_page action, but after any process restart every such key resolves to 'unknown context', so the material is dropped rather than stored; and in the long-running daemon the dict retains every shortened prompt text, compacted message and index text forever (including the tens-of-megabytes carried-over records this task targets), so memory grows without bound. Violates FR-9 ('material condensed away stays stored') and AC-7/AC-12.",
-          "The fit condenses requests for every model-using role, but several roles have no way to request the material condensed out of their request: planner_correction_declaration (src/forgel/planner.py:245, whose dispatch rejects every action at line 2477), selection_declaration (src/forgel/selection.py:117), PRERELEASE_DECLARATION (src/forgel/prerelease.py:288), questions.declaration and the liveness judge (src/forgel/watchdog.py:306) declare no context_page action. When their prompt exceeds the window, the model receives a note pointing at an action it cannot call, so the condensed-away text is unreachable by the role that read it (FR-9, AC-7), and the documentation claim that this holds for every role is not delivered.",
-          "Documentation diverges from the delivered behaviour: docs/agent-context.md:271-276 states the carried-over material 'never pastes the earlier specification, recorded state or diff whole', but src/forgel/carry_over.py:143-177 pastes spec, state and diff whole whenever the record is within SMALL_TOTAL_CHARS (6,000) / SMALL_PART_CHARS (2,000), and tests/test_carry_over_summary.py:98-110 asserts exactly that behaviour. docs/agent-context.md:263-266 also states that any condensed part 'is read with the context_page action ... This holds for every role that uses a model', which is false for the roles listed above. Documentation is a behavioural statement verified by review (D-106/D-109).",
-          "src/forgel/carry_over.py:222-224 computes the stated page count from len(spec)+len(state)+len(diff), while the text actually stored (lines 211-217) adds the '## Superseded specification'/'## Recorded state'/'## Current diff' headers and the blank-line separators. When the sum of the parts falls within that difference below a multiple of PAGE_CHARS, the summary names one page fewer than the stored item really has, so a role trusting the stated last page can miss the tail of the material (FR-10/AC-7)."
-        ]
+        "blocking": []
       },
       "verdict_gate": {
         "decision": "agree",
-        "reason": "The fail verdict is correct because several blocking findings are directly supported by the recorded change, including the documentation contradiction, the non-durable in-memory store, and the understated page count.",
+        "reason": "The returned verdict is a pass with all acceptance criteria marked met, QA status pass, both recorded checks green (e2e and unit test command exit 0), and no blocking findings, which is consistent with the recorded evidence; the visible change (client-boundary fitting, stored-page serving, carry-over summary built at prompt time, doc update, no new limits) supports the stated notes.",
         "errors": [],
-        "findings": [
-          {
-            "index": 1,
-            "supported": true,
-            "reason": "The window resolution described in the review ignores the PROJECT-scoped models.context_window setting because the clients are built with only the engine home, so roles without their own bound can still send over-window requests.",
-            "evidence": "Review's cited model.py:313-336/_request_window, settings.py:891-897 and 1261-1264, and model_fit.py:100-131 fallback to the 1,000,000-token profile default; AC-1/AC-2 require every request to fit the configured window."
-          },
-          {
-            "index": 2,
-            "supported": true,
-            "reason": "Condensed material is stored only in a module-level, process-local dict with no persistence or eviction, so keys become unresolvable after restart and memory grows without bound.",
-            "evidence": "context_window.py:60-73 defines `_CONDENSED: dict[str, Item] = {}`, `remember` only inserts into it, and `ContextWindow._item` only reads `_items` or `_CONDENSED`; model_fit.py and carry_over.py reference stored `condensed-` keys."
-          },
-          {
-            "index": 3,
-            "supported": true,
-            "reason": "Several model-using roles cannot call context_page, so material condensed out of their requests is unreachable by the role that received the shortened prompt.",
-            "evidence": "Review's cited declarations in planner.py:245/2477, selection.py:117, prerelease.py:288, questions, and watchdog.py:306 lack a context_page action, while docs/agent-context.md claims the retrieval path holds for every model-using role."
-          },
-          {
-            "index": 4,
-            "supported": true,
-            "reason": "The documentation states that carried-over material is never pasted whole, but the code explicitly pastes small records whole.",
-            "evidence": "docs/agent-context.md:271-276 says the summary never pastes the earlier specification, state or diff whole; carry_over.py:143-177 has the `if small:` branch that appends spec, state and diff whole, and tests/test_carry_over_summary.py:98-110 asserts that behaviour."
-          },
-          {
-            "index": 5,
-            "supported": true,
-            "reason": "The stated page count is computed from the raw part lengths, while the stored text adds section headers and separators, so the summary can understate the real page count and hide the true tail page.",
-            "evidence": "carry_over.py:211-217 builds the stored text with `## Superseded specification`, `## Recorded state`, `## Current diff` and `\\n\\n` joins, while carry_over.py:222-224 computes pages from `len(spec) + len(state) + len(diff)` only."
-          }
-        ],
-        "retained_findings": [
-          {
-            "index": 1,
-            "finding": "The fit never uses the project's configured context window. src/forgel/model.py:313-336 (_request_window/_fit_request) passes only home to model_fit.context_window_for, which therefore cannot read models.context_window because that setting is PROJECT scope and settings._stored_raw only reads it when a control path is supplied (settings.py:891-897, 1261-1264). Every client (OpenAICompatibleClient, BridgeModelClient, ScriptedModelClient) is built with the engine home only (model.py:1344-1352 and build_model_client callers), so the configured branch of context_window_for is dead in production and the fit uses the model-family profile default (1,000,000 for both deepseek and generic profiles). A project whose forgel.toml sets models.context_window to a smaller value (the established way projects set it, used by render_project_config in tests/test_coding_agent.py) still has requests above that window built and sent by roles that have no window bound of their own (requirements writer, planner, chat/controller, product agent). No check exercises the project-config path; tests only patch FORGEL_CONTEXT_WINDOW. Violates FR-1 and AC-1/AC-2.",
-            "text": "The fit never uses the project's configured context window. src/forgel/model.py:313-336 (_request_window/_fit_request) passes only home to model_fit.context_window_for, which therefore cannot read models.context_window because that setting is PROJECT scope and settings._stored_raw only reads it when a control path is supplied (settings.py:891-897, 1261-1264). Every client (OpenAICompatibleClient, BridgeModelClient, ScriptedModelClient) is built with the engine home only (model.py:1344-1352 and build_model_client callers), so the configured branch of context_window_for is dead in production and the fit uses the model-family profile default (1,000,000 for both deepseek and generic profiles). A project whose forgel.toml sets models.context_window to a smaller value (the established way projects set it, used by render_project_config in tests/test_coding_agent.py) still has requests above that window built and sent by roles that have no window bound of their own (requirements writer, planner, chat/controller, product agent). No check exercises the project-config path; tests only patch FORGEL_CONTEXT_WINDOW. Violates FR-1 and AC-1/AC-2.",
-            "supported": true,
-            "reason": "The window resolution described in the review ignores the PROJECT-scoped models.context_window setting because the clients are built with only the engine home, so roles without their own bound can still send over-window requests.",
-            "evidence": "Review's cited model.py:313-336/_request_window, settings.py:891-897 and 1261-1264, and model_fit.py:100-131 fallback to the 1,000,000-token profile default; AC-1/AC-2 require every request to fit the configured window."
-          },
-          {
-            "index": 2,
-            "finding": "Condensed material is kept only in a module-level in-memory dict with no persistence and no eviction (src/forgel/context_window.py:60-73). The shortened prompts tell the role the full text 'stays stored' under a condensed- key (src/forgel/model_fit.py:208-233, 265-337; src/forgel/carry_over.py:219-242) and reference the context_page action, but after any process restart every such key resolves to 'unknown context', so the material is dropped rather than stored; and in the long-running daemon the dict retains every shortened prompt text, compacted message and index text forever (including the tens-of-megabytes carried-over records this task targets), so memory grows without bound. Violates FR-9 ('material condensed away stays stored') and AC-7/AC-12.",
-            "text": "Condensed material is kept only in a module-level in-memory dict with no persistence and no eviction (src/forgel/context_window.py:60-73). The shortened prompts tell the role the full text 'stays stored' under a condensed- key (src/forgel/model_fit.py:208-233, 265-337; src/forgel/carry_over.py:219-242) and reference the context_page action, but after any process restart every such key resolves to 'unknown context', so the material is dropped rather than stored; and in the long-running daemon the dict retains every shortened prompt text, compacted message and index text forever (including the tens-of-megabytes carried-over records this task targets), so memory grows without bound. Violates FR-9 ('material condensed away stays stored') and AC-7/AC-12.",
-            "supported": true,
-            "reason": "Condensed material is stored only in a module-level, process-local dict with no persistence or eviction, so keys become unresolvable after restart and memory grows without bound.",
-            "evidence": "context_window.py:60-73 defines `_CONDENSED: dict[str, Item] = {}`, `remember` only inserts into it, and `ContextWindow._item` only reads `_items` or `_CONDENSED`; model_fit.py and carry_over.py reference stored `condensed-` keys."
-          },
-          {
-            "index": 3,
-            "finding": "The fit condenses requests for every model-using role, but several roles have no way to request the material condensed out of their request: planner_correction_declaration (src/forgel/planner.py:245, whose dispatch rejects every action at line 2477), selection_declaration (src/forgel/selection.py:117), PRERELEASE_DECLARATION (src/forgel/prerelease.py:288), questions.declaration and the liveness judge (src/forgel/watchdog.py:306) declare no context_page action. When their prompt exceeds the window, the model receives a note pointing at an action it cannot call, so the condensed-away text is unreachable by the role that read it (FR-9, AC-7), and the documentation claim that this holds for every role is not delivered.",
-            "text": "The fit condenses requests for every model-using role, but several roles have no way to request the material condensed out of their request: planner_correction_declaration (src/forgel/planner.py:245, whose dispatch rejects every action at line 2477), selection_declaration (src/forgel/selection.py:117), PRERELEASE_DECLARATION (src/forgel/prerelease.py:288), questions.declaration and the liveness judge (src/forgel/watchdog.py:306) declare no context_page action. When their prompt exceeds the window, the model receives a note pointing at an action it cannot call, so the condensed-away text is unreachable by the role that read it (FR-9, AC-7), and the documentation claim that this holds for every role is not delivered.",
-            "supported": true,
-            "reason": "Several model-using roles cannot call context_page, so material condensed out of their requests is unreachable by the role that received the shortened prompt.",
-            "evidence": "Review's cited declarations in planner.py:245/2477, selection.py:117, prerelease.py:288, questions, and watchdog.py:306 lack a context_page action, while docs/agent-context.md claims the retrieval path holds for every model-using role."
-          },
-          {
-            "index": 4,
-            "finding": "Documentation diverges from the delivered behaviour: docs/agent-context.md:271-276 states the carried-over material 'never pastes the earlier specification, recorded state or diff whole', but src/forgel/carry_over.py:143-177 pastes spec, state and diff whole whenever the record is within SMALL_TOTAL_CHARS (6,000) / SMALL_PART_CHARS (2,000), and tests/test_carry_over_summary.py:98-110 asserts exactly that behaviour. docs/agent-context.md:263-266 also states that any condensed part 'is read with the context_page action ... This holds for every role that uses a model', which is false for the roles listed above. Documentation is a behavioural statement verified by review (D-106/D-109).",
-            "text": "Documentation diverges from the delivered behaviour: docs/agent-context.md:271-276 states the carried-over material 'never pastes the earlier specification, recorded state or diff whole', but src/forgel/carry_over.py:143-177 pastes spec, state and diff whole whenever the record is within SMALL_TOTAL_CHARS (6,000) / SMALL_PART_CHARS (2,000), and tests/test_carry_over_summary.py:98-110 asserts exactly that behaviour. docs/agent-context.md:263-266 also states that any condensed part 'is read with the context_page action ... This holds for every role that uses a model', which is false for the roles listed above. Documentation is a behavioural statement verified by review (D-106/D-109).",
-            "supported": true,
-            "reason": "The documentation states that carried-over material is never pasted whole, but the code explicitly pastes small records whole.",
-            "evidence": "docs/agent-context.md:271-276 says the summary never pastes the earlier specification, state or diff whole; carry_over.py:143-177 has the `if small:` branch that appends spec, state and diff whole, and tests/test_carry_over_summary.py:98-110 asserts that behaviour."
-          },
-          {
-            "index": 5,
-            "finding": "src/forgel/carry_over.py:222-224 computes the stated page count from len(spec)+len(state)+len(diff), while the text actually stored (lines 211-217) adds the '## Superseded specification'/'## Recorded state'/'## Current diff' headers and the blank-line separators. When the sum of the parts falls within that difference below a multiple of PAGE_CHARS, the summary names one page fewer than the stored item really has, so a role trusting the stated last page can miss the tail of the material (FR-10/AC-7).",
-            "text": "src/forgel/carry_over.py:222-224 computes the stated page count from len(spec)+len(state)+len(diff), while the text actually stored (lines 211-217) adds the '## Superseded specification'/'## Recorded state'/'## Current diff' headers and the blank-line separators. When the sum of the parts falls within that difference below a multiple of PAGE_CHARS, the summary names one page fewer than the stored item really has, so a role trusting the stated last page can miss the tail of the material (FR-10/AC-7).",
-            "supported": true,
-            "reason": "The stated page count is computed from the raw part lengths, while the stored text adds section headers and separators, so the summary can understate the real page count and hide the true tail page.",
-            "evidence": "carry_over.py:211-217 builds the stored text with `## Superseded specification`, `## Recorded state`, `## Current diff` and `\\n\\n` joins, while carry_over.py:222-224 computes pages from `len(spec) + len(state) + len(diff)` only."
-          }
-        ],
+        "findings": [],
+        "retained_findings": [],
         "rejected_findings": [],
         "evidence": {
           "criteria": [
@@ -1084,9 +1024,9 @@
           "errors": [
             "the review does not cover every acceptance criterion: missing '**AC-1**: A request whose material exceeds the window is never sent as built; the receiving role gets condensed material and produces its next step.'; \"**AC-2**: For every role that uses a model, a request whose material exceeds the window is condensed and sent inside the window, and the role's work continues from it without stopping and without asking the owner to continue.\"; '**AC-3**: A request that still cannot be fitted reports which part is oversized and how large it is, not a bare rejection from the model service.'; '**AC-4**: A carried-over task recorded with material far larger than the model window — at least as large as the record described in this request — reaches its first model answer and completes its work inside the window, without its record being rewritten first.'; '**AC-5**: The material reaching the continuing role names the superseded tasks, the changed files, the state reached, the actions taken and the work that remains, and does not paste the earlier diffs, transcripts and command output whole.'; '**AC-6**: A carried-over task created by a later replan receives the same usable summary as one recorded before this change.'; '**AC-7**: The full text of material condensed away is retrievable in full by the role that reads it, including the last part of a long text.'; '**AC-8**: Asking for a part of condensed material returns that part without repeating the command or step that produced it.'; '**AC-9**: No check accepts or asserts the dropping of the tail of a long output.'; '**AC-10**: A role session spanning several hundred model calls returns its result instead of ending in a rejected request.'; '**AC-11**: A requirements-writing session whose conversation grows beyond the window over many corrections still produces its specification.'; '**AC-12**: After compaction the role still holds its task or request, the decisions in force and its progress, and material removed from the conversation remains retrievable in full.'; '**AC-13**: No duration or time budget, time limit, retry limit or retry counter interrupting the development loop appears in requirements, acceptance criteria, checks, gates or code as a result of this work.'; \"**AC-14**: The repository's unit suite and the declared end-to-end checks stay green, with no existing check weakened or removed.\"; '**AC-15**: New checks cover condensed carried-over context and long role sessions, and they fail on the behaviour as it is before this change.'"
           ],
-          "at": "2027-01-01T22:48:46+00:00",
-          "verdict": "fail",
-          "findings": 5,
+          "at": "2027-01-02T00:34:20+00:00",
+          "verdict": "pass",
+          "findings": 0,
           "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
@@ -1126,53 +1066,12 @@
         },
         {
           "decision": "agree",
-          "reason": "The fail verdict is correct because several blocking findings are directly supported by the recorded change, including the documentation contradiction, the non-durable in-memory store, and the understated page count.",
+          "reason": "The returned verdict is a pass with all acceptance criteria marked met, QA status pass, both recorded checks green (e2e and unit test command exit 0), and no blocking findings, which is consistent with the recorded evidence; the visible change (client-boundary fitting, stored-page serving, carry-over summary built at prompt time, doc update, no new limits) supports the stated notes.",
           "errors": [],
-          "at": "2027-01-01T22:49:10+00:00",
-          "verdict": "fail",
-          "findings": 5,
-          "retained_findings": [
-            {
-              "index": 1,
-              "finding": "The fit never uses the project's configured context window. src/forgel/model.py:313-336 (_request_window/_fit_request) passes only home to model_fit.context_window_for, which therefore cannot read models.context_window because that setting is PROJECT scope and settings._stored_raw only reads it when a control path is supplied (settings.py:891-897, 1261-1264). Every client (OpenAICompatibleClient, BridgeModelClient, ScriptedModelClient) is built with the engine home only (model.py:1344-1352 and build_model_client callers), so the configured branch of context_window_for is dead in production and the fit uses the model-family profile default (1,000,000 for both deepseek and generic profiles). A project whose forgel.toml sets models.context_window to a smaller value (the established way projects set it, used by render_project_config in tests/test_coding_agent.py) still has requests above that window built and sent by roles that have no window bound of their own (requirements writer, planner, chat/controller, product agent). No check exercises the project-config path; tests only patch FORGEL_CONTEXT_WINDOW. Violates FR-1 and AC-1/AC-2.",
-              "text": "The fit never uses the project's configured context window. src/forgel/model.py:313-336 (_request_window/_fit_request) passes only home to model_fit.context_window_for, which therefore cannot read models.context_window because that setting is PROJECT scope and settings._stored_raw only reads it when a control path is supplied (settings.py:891-897, 1261-1264). Every client (OpenAICompatibleClient, BridgeModelClient, ScriptedModelClient) is built with the engine home only (model.py:1344-1352 and build_model_client callers), so the configured branch of context_window_for is dead in production and the fit uses the model-family profile default (1,000,000 for both deepseek and generic profiles). A project whose forgel.toml sets models.context_window to a smaller value (the established way projects set it, used by render_project_config in tests/test_coding_agent.py) still has requests above that window built and sent by roles that have no window bound of their own (requirements writer, planner, chat/controller, product agent). No check exercises the project-config path; tests only patch FORGEL_CONTEXT_WINDOW. Violates FR-1 and AC-1/AC-2.",
-              "supported": true,
-              "reason": "The window resolution described in the review ignores the PROJECT-scoped models.context_window setting because the clients are built with only the engine home, so roles without their own bound can still send over-window requests.",
-              "evidence": "Review's cited model.py:313-336/_request_window, settings.py:891-897 and 1261-1264, and model_fit.py:100-131 fallback to the 1,000,000-token profile default; AC-1/AC-2 require every request to fit the configured window."
-            },
-            {
-              "index": 2,
-              "finding": "Condensed material is kept only in a module-level in-memory dict with no persistence and no eviction (src/forgel/context_window.py:60-73). The shortened prompts tell the role the full text 'stays stored' under a condensed- key (src/forgel/model_fit.py:208-233, 265-337; src/forgel/carry_over.py:219-242) and reference the context_page action, but after any process restart every such key resolves to 'unknown context', so the material is dropped rather than stored; and in the long-running daemon the dict retains every shortened prompt text, compacted message and index text forever (including the tens-of-megabytes carried-over records this task targets), so memory grows without bound. Violates FR-9 ('material condensed away stays stored') and AC-7/AC-12.",
-              "text": "Condensed material is kept only in a module-level in-memory dict with no persistence and no eviction (src/forgel/context_window.py:60-73). The shortened prompts tell the role the full text 'stays stored' under a condensed- key (src/forgel/model_fit.py:208-233, 265-337; src/forgel/carry_over.py:219-242) and reference the context_page action, but after any process restart every such key resolves to 'unknown context', so the material is dropped rather than stored; and in the long-running daemon the dict retains every shortened prompt text, compacted message and index text forever (including the tens-of-megabytes carried-over records this task targets), so memory grows without bound. Violates FR-9 ('material condensed away stays stored') and AC-7/AC-12.",
-              "supported": true,
-              "reason": "Condensed material is stored only in a module-level, process-local dict with no persistence or eviction, so keys become unresolvable after restart and memory grows without bound.",
-              "evidence": "context_window.py:60-73 defines `_CONDENSED: dict[str, Item] = {}`, `remember` only inserts into it, and `ContextWindow._item` only reads `_items` or `_CONDENSED`; model_fit.py and carry_over.py reference stored `condensed-` keys."
-            },
-            {
-              "index": 3,
-              "finding": "The fit condenses requests for every model-using role, but several roles have no way to request the material condensed out of their request: planner_correction_declaration (src/forgel/planner.py:245, whose dispatch rejects every action at line 2477), selection_declaration (src/forgel/selection.py:117), PRERELEASE_DECLARATION (src/forgel/prerelease.py:288), questions.declaration and the liveness judge (src/forgel/watchdog.py:306) declare no context_page action. When their prompt exceeds the window, the model receives a note pointing at an action it cannot call, so the condensed-away text is unreachable by the role that read it (FR-9, AC-7), and the documentation claim that this holds for every role is not delivered.",
-              "text": "The fit condenses requests for every model-using role, but several roles have no way to request the material condensed out of their request: planner_correction_declaration (src/forgel/planner.py:245, whose dispatch rejects every action at line 2477), selection_declaration (src/forgel/selection.py:117), PRERELEASE_DECLARATION (src/forgel/prerelease.py:288), questions.declaration and the liveness judge (src/forgel/watchdog.py:306) declare no context_page action. When their prompt exceeds the window, the model receives a note pointing at an action it cannot call, so the condensed-away text is unreachable by the role that read it (FR-9, AC-7), and the documentation claim that this holds for every role is not delivered.",
-              "supported": true,
-              "reason": "Several model-using roles cannot call context_page, so material condensed out of their requests is unreachable by the role that received the shortened prompt.",
-              "evidence": "Review's cited declarations in planner.py:245/2477, selection.py:117, prerelease.py:288, questions, and watchdog.py:306 lack a context_page action, while docs/agent-context.md claims the retrieval path holds for every model-using role."
-            },
-            {
-              "index": 4,
-              "finding": "Documentation diverges from the delivered behaviour: docs/agent-context.md:271-276 states the carried-over material 'never pastes the earlier specification, recorded state or diff whole', but src/forgel/carry_over.py:143-177 pastes spec, state and diff whole whenever the record is within SMALL_TOTAL_CHARS (6,000) / SMALL_PART_CHARS (2,000), and tests/test_carry_over_summary.py:98-110 asserts exactly that behaviour. docs/agent-context.md:263-266 also states that any condensed part 'is read with the context_page action ... This holds for every role that uses a model', which is false for the roles listed above. Documentation is a behavioural statement verified by review (D-106/D-109).",
-              "text": "Documentation diverges from the delivered behaviour: docs/agent-context.md:271-276 states the carried-over material 'never pastes the earlier specification, recorded state or diff whole', but src/forgel/carry_over.py:143-177 pastes spec, state and diff whole whenever the record is within SMALL_TOTAL_CHARS (6,000) / SMALL_PART_CHARS (2,000), and tests/test_carry_over_summary.py:98-110 asserts exactly that behaviour. docs/agent-context.md:263-266 also states that any condensed part 'is read with the context_page action ... This holds for every role that uses a model', which is false for the roles listed above. Documentation is a behavioural statement verified by review (D-106/D-109).",
-              "supported": true,
-              "reason": "The documentation states that carried-over material is never pasted whole, but the code explicitly pastes small records whole.",
-              "evidence": "docs/agent-context.md:271-276 says the summary never pastes the earlier specification, state or diff whole; carry_over.py:143-177 has the `if small:` branch that appends spec, state and diff whole, and tests/test_carry_over_summary.py:98-110 asserts that behaviour."
-            },
-            {
-              "index": 5,
-              "finding": "src/forgel/carry_over.py:222-224 computes the stated page count from len(spec)+len(state)+len(diff), while the text actually stored (lines 211-217) adds the '## Superseded specification'/'## Recorded state'/'## Current diff' headers and the blank-line separators. When the sum of the parts falls within that difference below a multiple of PAGE_CHARS, the summary names one page fewer than the stored item really has, so a role trusting the stated last page can miss the tail of the material (FR-10/AC-7).",
-              "text": "src/forgel/carry_over.py:222-224 computes the stated page count from len(spec)+len(state)+len(diff), while the text actually stored (lines 211-217) adds the '## Superseded specification'/'## Recorded state'/'## Current diff' headers and the blank-line separators. When the sum of the parts falls within that difference below a multiple of PAGE_CHARS, the summary names one page fewer than the stored item really has, so a role trusting the stated last page can miss the tail of the material (FR-10/AC-7).",
-              "supported": true,
-              "reason": "The stated page count is computed from the raw part lengths, while the stored text adds section headers and separators, so the summary can understate the real page count and hide the true tail page.",
-              "evidence": "carry_over.py:211-217 builds the stored text with `## Superseded specification`, `## Recorded state`, `## Current diff` and `\\n\\n` joins, while carry_over.py:222-224 computes pages from `len(spec) + len(state) + len(diff)` only."
-            }
-          ],
+          "at": "2027-01-02T00:34:38+00:00",
+          "verdict": "pass",
+          "findings": 0,
+          "retained_findings": [],
           "rejected_findings": [],
           "evidence": {
             "criteria": [
@@ -1224,6 +1123,19 @@
       "message": "The change places context-window fitting in the engine's model clients (model_fit.fit_messages), condenses carried-over material at prompt build time in a new carry_over module, and adds tests for a >3M-char carried-over record, a 300-call role session and a 60-correction requirements session; QA reports the unit suite and the declared e2e green with no removed or weakened checks, and no time/retry limits were introduced. However, the fit resolves the window only from the model-family profile/environment and never from the project's configured context window (PROJECT-scope models.context_window is invisible to the clients, which are built with the engine home only), so a project configured with a smaller window can still send over-window requests from roles that have no own window bound; condensed material is kept only in a module-level, process-local and unbounded dict, so it is lost on restart and leaks memory; several model-using roles declare no context_page action and therefore cannot reach the material condensed out of their request; the documentation claims the carry-over never pastes material whole while the code pastes small records whole; and the carry-over summary's stated page count is computed without the stored headers, so it can understate the real page count and mislead a role away from the tail. These are concrete violations of FR-1/FR-6/FR-9/FR-10 and AC-1/AC-2/AC-7/AC-12, so the task fails review.",
       "retryable": false
     },
-    "failure": {}
+    "failure": {},
+    "prerelease": {
+      "version": "0.27.0-alpha.10",
+      "tag": "v0.27.0-alpha.10",
+      "files": [
+        "pyproject.toml"
+      ],
+      "push": {
+        "status": "pushed",
+        "branch": "main",
+        "tag": "v0.27.0-alpha.10"
+      },
+      "status": "pushed"
+    }
   }
 }
