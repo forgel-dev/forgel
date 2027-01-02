@@ -653,24 +653,34 @@ environment in force with the environment source and precedence over the stored
 value, the stored value and source again once that outside value is gone, and
 the default value and source after a reset from the client, with the engine's
 own state holding no old stored value afterwards. The `broken_key_endpoint`
-scenario configures a model key and a model service address from the client,
-where the address is a locally reachable stand-in for the external model
-service that really answers the engine's request and refuses the presented
+scenario runs its own engine daemon with its runtime environment pinned to the
+provider path and to no pause holding model work, so the calendar and the
+surrounding run's settings cannot change its outcome and no answer comes from
+the file bridge; its project also stores the always policy for the scenario and
+the prepared value is put back afterwards. The client configures a model key and
+a model service address from the client, where the address is a locally
+reachable stand-in for the external model service that answers only as that
+service does — it refuses a wrong path, a malformed request and any credential
+other than its own, answers its own credential normally, and never echoes a
 credential; the engine's own state holds both values and counts as configured;
-an ordinary message makes the engine's real model call and the
-terminal shows the clear explanation that the key and address pair does not
-work and that one of the two is specified incorrectly, naming the pair and the
-address instead of a generic model failure, while the recorded requests show
-the request really arrived and was refused, and a following action in the same
-session still works, and the configured key appears on no terminal screen, in
-no answer, in no stored conversation transcript and in no input history. Both
-start from fully reset state of their own, run on the
+an ordinary message makes the engine's real model call, and the recorded
+requests show the request really arrived presenting the configured key and was
+answered with the credential refusal, whose refusal reaches the engine, without
+the configured key being kept in the recorded observation. The terminal shows
+the clear explanation that the key and address pair does not work and that one
+of the two is specified incorrectly, naming the pair, the address and the
+credential refusal instead of a generic model failure or a deferred, queued or
+substitute answer, and a following action in the same session is still answered
+normally, while the configured key appears on no terminal screen, in no answer,
+in no recorded observation, in no stored conversation transcript and in no input
+history. Both scenarios start from fully reset state of their own, run on the
 installed client in a real terminal against a real engine, give the same
 outcome alone or in any order with the other scenarios, and fail naming the
 broken property on regression. The shared run's engine carries a model key so
 the scenarios whose subject is not the unconfigured state still run against an
 engine that counts as configured, while the model answers of the run still come
-from outside the stack through the file bridge.
+from outside the stack through the file bridge; the broken key/endpoint
+scenario replaces that engine and its environment for its own daemon.
 
 The same run proves the two configuration surfaces the owner uses besides the
 interactive setting subcommands. The `settings_panel` scenario starts one
@@ -707,10 +717,11 @@ operation and that daemon serves the whole scenario, while the remote-daemon
 scenario starts its own remote daemon and protected-channel entry point from
 fresh state and leaves no local daemon or local access record behind, and the
 configuration-lifecycle scenario restarts its engine daemon to put the outside
-value in force and release it again and leaves no daemon serving the run's home
-behind, so running the set in any order, or a single scenario on its own, gives
-the same outcome for that scenario, and the reset stays proportionate to the
-gate run. The
+value in force and release it again, and the broken key/endpoint scenario runs
+its own engine daemon with its environment pinned and stops it, each leaving no
+daemon serving the run's home behind, so running the set in any order, or a
+single scenario on its own, gives the same outcome for that scenario, and the
+reset stays proportionate to the gate run. The
 working-state steps start sessions of their own: one in which the owner selects
 a project and leaves it open from the first screen through the work moving, one
 on the second project, one started inside a project's repository while the

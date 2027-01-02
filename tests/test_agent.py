@@ -1318,9 +1318,37 @@ class AgentTest(unittest.TestCase):
         with patch("forgel.agent.time.sleep"):
             result = agent.handle(project, "Hello", "@tester")
         self.assertEqual(result.kind, "error")
-        self.assertIn("model key and endpoint pair does not work", result.text)
-        self.assertIn("model.api_key", result.text)
-        self.assertIn("models.base_url", result.text)
+        self.assertEqual(result.text, explanation)
+        self.assertNotIn("Model call failed", result.text)
+
+    def test_a_key_endpoint_failure_is_explained_on_the_native_path(self) -> None:
+        explanation = (
+            "the model key and endpoint pair does not work: one of the two "
+            "is specified incorrectly; check model.api_key and "
+            "models.base_url (address in use: https://example.test/v1). "
+            "the endpoint refused the presented credential (HTTP 401)"
+        )
+
+        class BrokenNativeClient:
+            supports_tools = True
+
+            def complete(self, messages, model=None):  # noqa: ANN001
+                return json.dumps({"kind": "answer"})
+
+            def complete_with_tools(
+                self, messages, tools, model=None
+            ):  # noqa: ANN001
+                raise ModelError(explanation)
+
+        project = self._project("Alpha", "An alpha brief.")
+        agent = ProjectAgent(
+            self.settings, self.ledger, BrokenNativeClient()
+        )
+        with patch("forgel.agent.time.sleep"):
+            result = agent.handle(project, "Hello", "@tester")
+        self.assertEqual(result.kind, "error")
+        self.assertEqual(result.text, explanation)
+        self.assertNotIn("Model call failed", result.text)
 
     def test_context_and_history_do_not_cross_projects(self) -> None:
         alpha = self._project("Alpha Marker", "Alpha brief marker.")

@@ -53,6 +53,7 @@ from .repo_tools import (
 from .web_tools import provider_for
 from .model_output import json_objects, looks_like_tool_markup
 from .model import (
+    KEY_ENDPOINT_FAILURE,
     ModelClient,
     ModelError,
     ModelMessage,
@@ -1942,6 +1943,21 @@ def _native_supported(client: Any) -> bool:
     return callable(getattr(client, "complete_with_tools", None))
 
 
+def _model_failure_text(error: ModelError, emitted: bool) -> str:
+    """The owner-facing text for a failed model call.
+
+    A broken key and address pair already carries its own clear explanation;
+    it is reported as it is instead of behind a generic failure wording.
+    """
+
+    detail = str(error)
+    if not emitted and KEY_ENDPOINT_FAILURE in detail.casefold():
+        return detail
+    if emitted:
+        return "The model stopped while answering: " + detail
+    return "Model call failed after 3 attempts: " + detail
+
+
 def _native_action_call(
     call: Any, declaration: ActionDeclaration
 ) -> tuple[ParsedAction | None, str]:
@@ -3237,12 +3253,9 @@ class ProjectAgent:
                 break
             self._stopped()
             if last_error is not None or reply is None:
-                error_text = (
-                    "The model stopped while answering: "
-                    + f"{last_error}"
-                    if self._emitted
-                    else "Model call failed after 3 attempts: "
-                    + f"{last_error}"
+                error_text = _model_failure_text(
+                    last_error or ModelError("the model returned no reply"),
+                    self._emitted,
                 )
                 if self.on_step is None:
                     append_history(
@@ -3609,13 +3622,7 @@ class ProjectAgent:
                 break
             self._stopped()
             if last_error is not None:
-                text = (
-                    "The model stopped while answering: "
-                    + f"{last_error}"
-                    if self._emitted
-                    else "Model call failed after 3 attempts: "
-                    + f"{last_error}"
-                )
+                text = _model_failure_text(last_error, self._emitted)
                 if self.on_step is None:
                     append_history(
                         layout, "assistant", text, actor, session=session

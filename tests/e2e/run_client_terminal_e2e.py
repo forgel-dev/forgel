@@ -17,7 +17,9 @@ and release, wheel turn, window resize and interrupt is delivered to the session
 by the terminal itself, as a real X event or a real terminal signal; and every
 judgement is made on what the terminal and its selections actually hold. Only
 the answer of the external model service the engine depends on is supplied from
-outside the stack, through the engine's documented file bridge.
+outside the stack: through the engine's documented file bridge, or, in the
+broken key/endpoint scenario, by a locally reachable stand-in for that service
+that answers only as the service does.
 
 The scenario drives, as separately reported steps: the startup identity block
 (the text-art logo and both labelled product versions), the four screen regions
@@ -66,6 +68,7 @@ makes the gate red.
 
 from __future__ import annotations
 
+import hashlib
 import http.server
 import ipaddress
 import json
@@ -501,6 +504,33 @@ CONFIG_OVERLAY_FILE = "configuration-outside-env.json"
 # whose model call the locally reachable endpoint really answers with a refusal.
 BROKEN_SECRET = "M4K9T2V7X3Q8P5R1"
 BROKEN_MESSAGE = "Describe the fixture with a key that does not work."
+# The model service stand-in accepts its own credential and refuses the
+# configured one, exactly as the external service refuses a wrong credential.
+BROKEN_STAND_IN_ACCEPTED_KEY = "sk-refusing-endpoint-accepted-key"
+# The engine environment the scenario pins in its own daemon and client, so no
+# surrounding run setting, calendar day or bridge answer can hold or answer
+# the owner's message.
+BROKEN_ENGINE_ENVIRONMENT: dict[str, str] = {
+    "FORGEL_MODEL_MODE": "auto",
+    "FORGEL_PEAK_POLICY": "always",
+    "FORGEL_PEAK_HOURS": "0-24",
+}
+# Phrases of a generic failure, a deferred or queued answer, or a substitute
+# answer that must never appear in place of the broken pair explanation.
+BROKEN_SUBSTITUTE_MARKS: tuple[str, ...] = (
+    "model call failed",
+    "model request failed",
+    "the model is unavailable",
+    "could not produce the answer",
+    "couldn't produce the answer",
+    "please retry",
+    "try again later",
+    "model work is paused",
+    "model work is deferred",
+    "work resumes automatically",
+    "your message is kept",
+    "stub answer",
+)
 # The interactive settings panel scenario: the secret it puts into the engine's
 # own secret store, so the panel has a secret to present only masked.
 PANEL_SECRET = "J5V8N2K6M9Q3T7W1"
@@ -511,8 +541,11 @@ COMMAND_UNKNOWN = "configuration.commands.absent"
 # Scenarios that manage their engine daemon themselves rather than leaving the
 # whole scenario to the client's single start: the pick-up scenarios start a
 # daemon of their own in an isolated home, the configuration-lifecycle scenario
-# restarts its daemon to put an outside value in force and release it again, and
-# every one of them leaves no daemon serving the run's home behind.
+# restarts its daemon to put an outside value in force and release it again, the
+# broken-key-endpoint scenario runs its own daemon with its engine environment
+# pinned so no surrounding setting, calendar day or bridge answer can stand in
+# for the configured address, and every one of them leaves no daemon serving the
+# run's home behind.
 ISOLATED_DAEMON_SCENARIOS: frozenset[str] = frozenset(
     {
         "pickup_planning",
@@ -523,6 +556,7 @@ ISOLATED_DAEMON_SCENARIOS: frozenset[str] = frozenset(
         "pickup_audit",
         "pickup_finalization",
         "configuration_lifecycle",
+        "broken_key_endpoint",
     }
 )
 # The declared real-terminal scenarios, in the order the gate runs them. Every
@@ -2842,42 +2876,184 @@ def restore_projects(
             time.sleep(0.2)
 
 
+def credential_digest(value: str) -> str:
+    """A digest of a presented credential, so it is checked without being recorded."""
+
+    return hashlib.sha256(str(value).encode("utf-8")).hexdigest()
+
+
+def broken_pair_explained(screen: str, address: str) -> bool:
+    """Whether the screen carries the broken key and address explanation."""
+
+    collapsed = " ".join(_text(screen).split()).casefold()
+    return (
+        "does not work" in collapsed
+        and "specified incorrectly" in collapsed
+        and settings_store.MODEL_KEY_SETTING.casefold() in collapsed
+        and settings_store.MODEL_ADDRESS_SETTING.casefold() in collapsed
+        and address.casefold() in collapsed
+    )
+
+
+def broken_pair_answer_is_standalone(screen: str) -> bool:
+    """Whether no generic, deferred, queued or substitute answer stands in."""
+
+    collapsed = " ".join(_text(screen).split()).casefold()
+    return not any(mark in collapsed for mark in BROKEN_SUBSTITUTE_MARKS)
+
+
 class RefusingModelEndpoint:
     """A locally reachable endpoint that really answers and refuses the key.
 
     It stands in for the genuinely external model service: the engine makes its
-    real HTTP request to the loopback address and receives a real refusal, so
-    the engine's own request path and diagnosis run unchanged.
+    real HTTP request to the loopback address and receives the answer that
+    service's contract gives, so the engine's own request path and diagnosis
+    run unchanged. Only a JSON POST to the chat-completions path with the
+    stand-in's own credential succeeds; a wrong path is not found, a malformed
+    request is refused and any other credential is refused with the service's
+    credential refusal, and no credential is ever echoed in a response.
+
+    The request record keeps the digest of the presented credential; the raw
+    value is kept only when the caller asks for it, so the scenario that
+    configures a secret never records that secret in its observations.
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        accepted_key: str = BROKEN_STAND_IN_ACCEPTED_KEY,
+        redact_credentials: bool = False,
+    ) -> None:
         self.requests: list[dict[str, Any]] = []
+        self.accepted_key = str(accepted_key)
+        self.redact_credentials = bool(redact_credentials)
         endpoint = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+            server_version = "forgel-model-stand-in"
+            sys_version = ""
+
             def log_message(self, *_args: Any) -> None:
                 return
+
+            def _record(
+                self, method: str, path: str, authorization: str, size: int
+            ) -> dict[str, Any]:
+                entry: dict[str, Any] = {
+                    "method": method,
+                    "path": path,
+                    "credential_digest": credential_digest(authorization),
+                    "credential_present": bool(authorization),
+                    "bytes": size,
+                    "answered": 0,
+                }
+                if not endpoint.redact_credentials:
+                    entry["authorization"] = authorization
+                endpoint.requests.append(entry)
+                return entry
+
+            def _reply(
+                self,
+                status: int,
+                payload: Mapping[str, Any],
+                entry: dict[str, Any],
+            ) -> None:
+                entry["answered"] = status
+                body = json.dumps(payload, sort_keys=True).encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def _error(self, message: str, code: str) -> dict[str, Any]:
+                return {
+                    "error": {
+                        "message": message,
+                        "type": "invalid_request_error",
+                        "code": code,
+                    }
+                }
+
+            def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
+                entry = self._record(
+                    "GET",
+                    self.path,
+                    str(self.headers.get("Authorization") or ""),
+                    0,
+                )
+                self._reply(
+                    405,
+                    self._error("Method not allowed.", "method_not_allowed"),
+                    entry,
+                )
 
             def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
                 length = int(self.headers.get("Content-Length") or 0)
                 body = self.rfile.read(length) if length > 0 else b""
-                endpoint.requests.append(
-                    {
-                        "method": self.command,
-                        "path": self.path,
-                        "authorization": str(
-                            self.headers.get("Authorization") or ""
-                        ),
-                        "bytes": len(body),
-                        "answered": 401,
-                    }
+                authorization = str(self.headers.get("Authorization") or "")
+                entry = self._record(
+                    "POST", self.path, authorization, len(body)
                 )
-                payload = b'{"error": {"message": "invalid credential"}}'
-                self.send_response(401)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(payload)))
-                self.end_headers()
-                self.wfile.write(payload)
+                try:
+                    payload: Any = (
+                        json.loads(body.decode("utf-8")) if body else {}
+                    )
+                except (UnicodeDecodeError, ValueError):
+                    payload = None
+                if self.path != "/v1/chat/completions":
+                    self._reply(
+                        404,
+                        self._error(
+                            "Resource not found: " + self.path, "not_found"
+                        ),
+                        entry,
+                    )
+                    return
+                if authorization != "Bearer " + endpoint.accepted_key:
+                    self._reply(
+                        401,
+                        self._error(
+                            "Incorrect API key provided.", "invalid_api_key"
+                        ),
+                        entry,
+                    )
+                    return
+                if not isinstance(payload, dict):
+                    self._reply(
+                        400,
+                        self._error(
+                            "The request body is not a JSON object.",
+                            "invalid_json",
+                        ),
+                        entry,
+                    )
+                    return
+                self._reply(
+                    200,
+                    {
+                        "id": "chatcmpl-stand-in",
+                        "object": "chat.completion",
+                        "created": 0,
+                        "model": str(payload.get("model") or ""),
+                        "choices": [
+                            {
+                                "index": 0,
+                                "message": {
+                                    "role": "assistant",
+                                    "content": "stand-in answer",
+                                },
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "usage": {
+                            "prompt_tokens": 4,
+                            "completion_tokens": 2,
+                            "total_tokens": 6,
+                        },
+                    },
+                    entry,
+                )
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.port = int(self.server.server_address[1])
@@ -11645,16 +11821,30 @@ class Steps:
     def broken_key_endpoint(self) -> None:
         """A real failing model call explains a broken key/endpoint pair.
 
-        The client configures a model key and a model service address that
-        really answers the engine's request and refuses the presented
-        credential, sends an ordinary message, and shows the engine's
-        explanation that the pair does not work and that one of the two is
-        specified incorrectly instead of a generic failure. The recorded
-        requests show the address really received and answered the call, and a
-        following action in the same session still works.
+        The scenario runs its own engine daemon with its runtime environment
+        pinned to the provider path and to no pause holding model work, so no
+        surrounding run setting, calendar day or bridge answer can stand in for
+        the address the owner configures. The client configures a model key and
+        a model service address that really answers the engine's request and
+        refuses the presented credential, sends an ordinary message, and shows
+        the engine's explanation that the pair does not work and that one of
+        the two is specified incorrectly instead of a generic, deferred, queued
+        or substitute answer. The recorded requests show the address really
+        received and answered the call presenting the configured key, and a
+        following action in the same session still works. The configured key
+        appears on no terminal screen and in no observation the scenario
+        records.
         """
 
+        reported_from = len(self.checks)
         home = Path(self.values["FORGEL_HOME"])
+        control = self.fixture.selected_layout.control
+        project_config = settings_store.project_path(control)
+        project_config_before = (
+            project_config.read_text(encoding="utf-8")
+            if project_config.is_file()
+            else None
+        )
         values = self._configuration_values(
             "broken-key-endpoint",
             drop={
@@ -11664,24 +11854,66 @@ class Steps:
                 "FORGEL_MODEL_BRIDGE_DIR",
                 "FORGEL_MODEL_RETRIES",
                 "FORGEL_MODEL_NAME",
+                "FORGEL_PEAK_POLICY",
+                "FORGEL_PEAK_HOURS",
             },
         )
-        # The failing call goes to the provider path, not the local bridge, so
-        # the provider's peak-hour pause must not hold the request. The
-        # project's own stored policy overrides the runtime setting, so the
-        # scenario's project pins it to always, as the unit fixtures do.
-        values["FORGEL_PEAK_POLICY"] = "always"
+        values.update(BROKEN_ENGINE_ENVIRONMENT)
+        overlay = home / CONFIG_OVERLAY_FILE
+        if overlay.exists():
+            overlay.unlink()
+        values["FORGEL_ENGINE"] = str(
+            self._configuration_engine_wrapper(home)
+        )
+        overlay.write_text(
+            json.dumps(BROKEN_ENGINE_ENVIRONMENT), encoding="utf-8"
+        )
+        # The project's own stored policy overrides the runtime setting, so the
+        # scenario's project pins it to always too; the prepared value is put
+        # back when the scenario ends.
         config_store.set_project_value(
-            self.fixture.selected_layout.control,
+            control,
             "models.peak_policy",
             "always",
         )
         client_home = Path(values["FORGEL_CODE_HOME"])
-        endpoint = RefusingModelEndpoint()
+        endpoint = RefusingModelEndpoint(redact_credentials=True)
         endpoint.start()
         screens: list[str] = []
         terminal: Terminal | None = None
         try:
+            engine_mode = settings_store.resolve(
+                "models.mode", home=home, environ=values
+            )
+            engine_policy = settings_store.resolve(
+                "models.peak_policy", home=home, environ=values
+            )
+            project_policy = settings_store.resolve(
+                "models.peak_policy", control=control, environ={}
+            )
+            self._add(
+                "broken key/endpoint: the scenario's engine runs the provider "
+                "path with no pause holding model work, independent of the "
+                "surrounding run and the calendar",
+                str(engine_mode.value) == "auto"
+                and engine_mode.source == settings_store.ENVIRONMENT
+                and str(engine_policy.value) == "always"
+                and engine_policy.source == settings_store.ENVIRONMENT
+                and str(project_policy.value) == "always"
+                and project_policy.source == settings_store.STORED,
+                "expected the scenario's engine environment to pin the "
+                "provider path and the always policy, and the project to store "
+                "the always policy; engine mode is %r from %r, engine policy "
+                "is %r from %r and project policy is %r from %r"
+                % (
+                    engine_mode.value,
+                    engine_mode.source,
+                    engine_policy.value,
+                    engine_policy.source,
+                    project_policy.value,
+                    project_policy.source,
+                ),
+            )
             terminal = self._session(values, self.repo, rows=40, columns=120)
             screens.append(self._still(terminal))
             self._submit_typed(
@@ -11766,100 +11998,163 @@ class Steps:
                 ),
             )
 
-            def broken_explained(value: str) -> bool:
-                collapsed = " ".join(_text(value).split()).casefold()
-                return (
-                    "does not work" in collapsed
-                    and "specified incorrectly" in collapsed
-                    and settings_store.MODEL_KEY_SETTING.casefold()
-                    in collapsed
-                    and settings_store.MODEL_ADDRESS_SETTING.casefold()
-                    in collapsed
-                    and endpoint.address.casefold() in collapsed
-                )
-
             before_requests = len(endpoint.requests)
+            before_bridge_requests = int(self.bridge.requests)
+            before_bridge_prompts = len(self.bridge.prompts)
             terminal.kill_line()
             terminal.type(BROKEN_MESSAGE, delay=0.005)
             terminal.press("Return")
             screen = terminal.wait_for(
-                broken_explained, timeout=SEND_TIMEOUT + 30.0
+                lambda value: broken_pair_explained(
+                    value, endpoint.address
+                ),
+                timeout=SEND_TIMEOUT + 30.0,
             )
+            screen = self._still(terminal)
             screens.append(screen)
             explained = " ".join(_text(screen).split()).casefold()
-            generic = "model request failed" in explained
             self._add(
                 "broken key/endpoint: the owner sees a clear explanation that "
                 "the key and address pair does not work and that one of the two "
-                "is specified incorrectly",
-                "does not work" in explained
-                and "specified incorrectly" in explained
-                and settings_store.MODEL_KEY_SETTING in explained
-                and settings_store.MODEL_ADDRESS_SETTING in explained
-                and endpoint.address.casefold() in explained
-                and not generic,
+                "is specified incorrectly, naming the pair and the address, and "
+                "no generic, deferred, queued or substitute answer appears in "
+                "its place",
+                broken_pair_explained(screen, endpoint.address)
+                and broken_pair_answer_is_standalone(screen),
                 "expected the engine's explanation naming the broken pair and "
-                "the address, and no generic model failure; the screen shows: %s"
+                "the address, with no generic model failure, deferred, queued "
+                "or substitute answer; the screen shows: %s"
                 % tail(screen, 1400),
             )
 
-            received = [
-                item
-                for item in endpoint.requests[before_requests:]
-                if str(item.get("method")) == "POST"
-                and str(item.get("path")).endswith("/chat/completions")
-            ]
-            presented = [
-                item
-                for item in received
-                if str(item.get("authorization"))
-                == "Bearer " + BROKEN_SECRET
-            ]
+            received = list(endpoint.requests[before_requests:])
+            presented_digest = credential_digest("Bearer " + BROKEN_SECRET)
+            refused = (
+                bool(received)
+                and all(int(item.get("answered") or 0) == 401 for item in received)
+            )
             self._add(
                 "broken key/endpoint: the configured address really received "
-                "the engine's model request and really answered it with the "
-                "credential refusal",
+                "the engine's model request",
                 bool(received)
-                and bool(presented)
-                and all(int(item.get("answered") or 0) == 401 for item in received),
-                "expected the engine to send its real request to %s and "
-                "receive the credential refusal; %d request(s) arrived, %d "
-                "carried the configured credential, and every one was answered "
-                "with HTTP 401: %s"
+                and all(
+                    str(item.get("method")) == "POST"
+                    and str(item.get("path")) == "/v1/chat/completions"
+                    for item in received
+                ),
+                "expected the engine to send its real model request to %s; %d "
+                "request(s) arrived with methods %s and paths %s"
                 % (
                     endpoint.address,
                     len(received),
-                    len(presented),
-                    all(
-                        int(item.get("answered") or 0) == 401
+                    ", ".join(
+                        str(item.get("method")) for item in received
+                    )
+                    or "none",
+                    ", ".join(str(item.get("path")) for item in received)
+                    or "none",
+                ),
+            )
+            self._add(
+                "broken key/endpoint: the request carried the configured key",
+                bool(received)
+                and all(
+                    bool(item.get("credential_present"))
+                    and str(item.get("credential_digest")) == presented_digest
+                    for item in received
+                ),
+                "expected every request that reached %s to present the "
+                "configured credential; %d request(s) arrived and %d presented "
+                "the configured credential"
+                % (
+                    endpoint.address,
+                    len(received),
+                    sum(
+                        1
                         for item in received
+                        if str(item.get("credential_digest"))
+                        == presented_digest
                     ),
+                ),
+            )
+            self._add(
+                "broken key/endpoint: the address answered with the credential "
+                "refusal and the refusal reached the engine",
+                refused
+                and "refused the presented credential" in explained
+                and "http 401" in explained,
+                "expected every request to %s to be answered with HTTP 401 and "
+                "the engine's explanation to carry the refusal; %d request(s) "
+                "arrived and every one was answered with 401: %s; the refusal "
+                "with its status appears in the explanation: %s"
+                % (
+                    endpoint.address,
+                    len(received),
+                    refused,
+                    "refused the presented credential" in explained
+                    and "http 401" in explained,
+                ),
+            )
+            self._add(
+                "broken key/endpoint: no answer supplied by another part of the "
+                "run stood in for the configured address's answer",
+                not self.bridge.carried(BROKEN_MESSAGE)
+                and int(self.bridge.requests) == before_bridge_requests
+                and len(self.bridge.prompts) == before_bridge_prompts,
+                "expected the configured address to be the only source of the "
+                "answer; the file bridge carried the message: %s; its requests "
+                "went from %d to %d and its prompts from %d to %d"
+                % (
+                    self.bridge.carried(BROKEN_MESSAGE),
+                    before_bridge_requests,
+                    int(self.bridge.requests),
+                    before_bridge_prompts,
+                    len(self.bridge.prompts),
                 ),
             )
 
             before_text = _text(terminal.screen())
-            self._submit_typed(terminal, "/help")
+            self._submit_typed(
+                terminal,
+                "/config get " + settings_store.MODEL_ADDRESS_SETTING,
+            )
             screen = terminal.wait_for(
                 lambda value: PROMPT in value
-                and "/tasks" in value
-                and "/config" in value
-                and _text(value) != before_text,
-                timeout=40.0,
+                and _text(value) != before_text
+                and endpoint.address.casefold()
+                in self._latest_window(
+                    value, settings_store.MODEL_ADDRESS_SETTING
+                ).casefold()
+                and "stored"
+                in self._latest_window(
+                    value, settings_store.MODEL_ADDRESS_SETTING
+                ).casefold(),
+                timeout=SEND_TIMEOUT,
             )
             screens.append(screen)
             self._add(
                 "broken key/endpoint: after the explanation the client has not "
-                "crashed and the session stays usable",
+                "crashed and the session answers a following action normally",
                 PROMPT in screen
-                and "/tasks" in screen
+                and endpoint.address
+                in self._latest_window(
+                    screen, settings_store.MODEL_ADDRESS_SETTING
+                )
                 and not terminal.ended(timeout=0.2),
-                "expected the session to keep its prompt and answer the next "
-                "action; the screen shows: %s" % tail(screen, 1000),
+                "expected the session to keep its prompt and answer a "
+                "following action normally; the screen shows: %s"
+                % tail(screen, 1000),
             )
             conversation_layout = self.fixture.selected_layout
             conversation_texts = self._tree_texts(conversation_layout.root)
             conversation_texts += self._tree_texts(self.repo)
             client_texts = self._tree_texts(client_home)
+            recorded_details = [
+                detail for _name, _ok, detail in self.checks[reported_from:]
+            ]
+            endpoint_observation = json.dumps(
+                endpoint.requests, sort_keys=True
+            )
             self._add(
                 "broken key/endpoint: the configured key appears on no terminal "
                 "screen, in no answer, in no stored conversation transcript and "
@@ -11867,27 +12162,42 @@ class Steps:
                 not secret_appears(screens, BROKEN_SECRET)
                 and not secret_appears(self.bridge.prompts, BROKEN_SECRET)
                 and not secret_appears(client_texts, BROKEN_SECRET)
-                and not secret_appears(conversation_texts, BROKEN_SECRET),
+                and not secret_appears(conversation_texts, BROKEN_SECRET)
+                and not secret_appears(recorded_details, BROKEN_SECRET)
+                and BROKEN_SECRET not in endpoint_observation,
                 "expected the configured secret to appear nowhere in the "
                 "session's observations; the terminal screens observed: %d; "
                 "the model prompts: %d; the client home files: %d; the project "
-                "files: %d"
+                "files: %d; the recorded observations: %d; the address's "
+                "recorded requests hold the secret: %s"
                 % (
                     len(screens),
                     len(self.bridge.prompts),
                     len(client_texts),
                     len(conversation_texts),
+                    len(recorded_details),
+                    BROKEN_SECRET in endpoint_observation,
                 ),
             )
         finally:
             if terminal is not None:
                 terminal.close()
             endpoint.stop()
+            if overlay.exists():
+                overlay.unlink()
+            self._stop_daemon_and_wait(values, home)
             for stored_name in ("config.toml", "secrets.toml"):
                 stored = home / stored_name
                 if stored.exists():
                     stored.unlink()
+            if project_config_before is None:
+                project_config.unlink(missing_ok=True)
+            else:
+                project_config.write_text(
+                    project_config_before, encoding="utf-8"
+                )
             shutil.rmtree(client_home, ignore_errors=True)
+            shutil.rmtree(home / "configuration-engine", ignore_errors=True)
 
     def settings_panel(self) -> None:
         """The installed client opens the engine's settings panel in a session.

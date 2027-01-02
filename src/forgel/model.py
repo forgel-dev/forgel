@@ -75,6 +75,9 @@ def _unavailable(seconds: float) -> ModelUnavailable:
     )
 
 
+KEY_ENDPOINT_FAILURE = "the model key and endpoint pair does not work"
+
+
 def _key_endpoint_explanation(base_url: str, detail: str) -> str:
     address = (
         base_url.strip()
@@ -82,7 +85,7 @@ def _key_endpoint_explanation(base_url: str, detail: str) -> str:
         else "(not set)"
     )
     return (
-        "the model key and endpoint pair does not work: one of the two is "
+        f"{KEY_ENDPOINT_FAILURE}: one of the two is "
         "specified incorrectly; check "
         f"{settings_store.MODEL_KEY_SETTING} and "
         f"{settings_store.MODEL_ADDRESS_SETTING} "

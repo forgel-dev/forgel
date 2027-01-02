@@ -10,6 +10,7 @@ readings naming the broken property when a behaviour regresses.
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -26,11 +27,16 @@ from forgel import settings as settings_store  # noqa: E402
 from forgel.environment import load_environment  # noqa: E402
 from forgel.layout import ProjectLayout  # noqa: E402
 from run_client_terminal_e2e import (  # noqa: E402
+    BROKEN_ENGINE_ENVIRONMENT,
+    BROKEN_STAND_IN_ACCEPTED_KEY,
     CONFIG_SETTING,
     ISOLATED_DAEMON_SCENARIOS,
     SCENARIOS,
     RefusingModelEndpoint,
     Steps,
+    broken_pair_answer_is_standalone,
+    broken_pair_explained,
+    credential_digest,
     scenario_selection,
 )
 from terminal_driver import GateError  # noqa: E402
@@ -111,9 +117,15 @@ class ConfigurationScenarioDeclarationTest(unittest.TestCase):
             ["broken_key_endpoint", "configuration_lifecycle"],
         )
 
-    def test_the_configuration_scenario_manages_its_daemon_lifecycle(self) -> None:
-        self.assertIn("configuration_lifecycle", ISOLATED_DAEMON_SCENARIOS)
-        self.assertNotIn("broken_key_endpoint", ISOLATED_DAEMON_SCENARIOS)
+    def test_the_configuration_scenarios_manage_their_daemon_lifecycle(
+        self,
+    ) -> None:
+        for name in ("configuration_lifecycle", "broken_key_endpoint"):
+            with self.subTest(scenario=name):
+                self.assertIn(name, ISOLATED_DAEMON_SCENARIOS)
+        for name in ("settings_panel", "configuration_commands"):
+            with self.subTest(scenario=name):
+                self.assertNotIn(name, ISOLATED_DAEMON_SCENARIOS)
 
 
 class ConfigurationSurfacesScenarioTest(unittest.TestCase):
@@ -399,6 +411,182 @@ class RefusingEndpointTest(unittest.TestCase):
             self.assertEqual(recorded["answered"], 401)
         finally:
             endpoint.stop()
+
+    @staticmethod
+    def _request(
+        url: str,
+        *,
+        data: bytes | None = None,
+        credential: str = "",
+        method: str = "POST",
+    ) -> tuple[int, dict]:
+        request = urllib.request.Request(
+            url,
+            data=data,
+            headers={
+                "Content-Type": "application/json",
+                **(
+                    {"Authorization": "Bearer " + credential}
+                    if credential
+                    else {}
+                ),
+            },
+            method=method,
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                return response.status, json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            try:
+                return error.code, json.loads(error.read())
+            finally:
+                error.close()
+
+    def test_it_answers_only_as_the_external_service_does(self) -> None:
+        endpoint = RefusingModelEndpoint()
+        endpoint.start()
+        try:
+            body = json.dumps(
+                {"model": "test", "messages": [{"role": "user", "content": "hi"}]}
+            ).encode("utf-8")
+            not_found, not_found_body = self._request(
+                "http://127.0.0.1:%d/v1/other" % endpoint.port,
+                data=body,
+                credential="wrong-key",
+            )
+            refused, refused_body = self._request(
+                endpoint.address + "/chat/completions",
+                data=body,
+                credential="wrong-key",
+            )
+            bad_body, bad_body_payload = self._request(
+                endpoint.address + "/chat/completions",
+                data=b"not json",
+                credential=BROKEN_STAND_IN_ACCEPTED_KEY,
+            )
+            accepted, accepted_body = self._request(
+                endpoint.address + "/chat/completions",
+                data=body,
+                credential=BROKEN_STAND_IN_ACCEPTED_KEY,
+            )
+            method, _method_body = self._request(
+                endpoint.address + "/chat/completions",
+                credential=BROKEN_STAND_IN_ACCEPTED_KEY,
+                method="GET",
+            )
+        finally:
+            endpoint.stop()
+        self.assertEqual(not_found, 404)
+        self.assertEqual(
+            not_found_body["error"]["code"], "not_found"
+        )
+        self.assertEqual(refused, 401)
+        self.assertEqual(
+            refused_body["error"]["code"], "invalid_api_key"
+        )
+        self.assertNotIn("wrong-key", json.dumps(refused_body))
+        self.assertEqual(bad_body, 400)
+        self.assertEqual(
+            bad_body_payload["error"]["code"], "invalid_json"
+        )
+        self.assertEqual(accepted, 200)
+        self.assertEqual(
+            accepted_body["choices"][0]["message"]["role"], "assistant"
+        )
+        self.assertNotIn(
+            BROKEN_STAND_IN_ACCEPTED_KEY, json.dumps(accepted_body)
+        )
+        self.assertEqual(method, 405)
+        self.assertEqual(
+            [item["answered"] for item in endpoint.requests],
+            [404, 401, 400, 200, 405],
+        )
+
+    def test_redacted_records_prove_the_credential_without_recording_it(
+        self,
+    ) -> None:
+        endpoint = RefusingModelEndpoint(redact_credentials=True)
+        endpoint.start()
+        secret = "configured-secret-value"
+        try:
+            status, _body = self._request(
+                endpoint.address + "/chat/completions",
+                data=b'{"model": "test"}',
+                credential=secret,
+            )
+        finally:
+            endpoint.stop()
+        self.assertEqual(status, 401)
+        self.assertEqual(len(endpoint.requests), 1)
+        recorded = endpoint.requests[0]
+        self.assertNotIn("authorization", recorded)
+        self.assertTrue(recorded["credential_present"])
+        self.assertEqual(
+            recorded["credential_digest"],
+            credential_digest("Bearer " + secret),
+        )
+        self.assertNotIn(secret, json.dumps(endpoint.requests))
+
+
+class BrokenKeyEndpointReadingTest(unittest.TestCase):
+    """The broken key/endpoint scenario reads its explanation and pins its run."""
+
+    ADDRESS = "http://127.0.0.1:54000/v1"
+
+    def _explanation(self) -> str:
+        return (
+            "the model key and endpoint pair does not work: one of the two is "
+            "specified incorrectly; check model.api_key and models.base_url "
+            "(address in use: %s). the endpoint refused the presented "
+            "credential (HTTP 401)" % self.ADDRESS
+        )
+
+    def test_the_scenario_pins_the_provider_path_and_no_pause(self) -> None:
+        self.assertEqual(
+            BROKEN_ENGINE_ENVIRONMENT.get("FORGEL_MODEL_MODE"), "auto"
+        )
+        self.assertEqual(
+            BROKEN_ENGINE_ENVIRONMENT.get("FORGEL_PEAK_POLICY"), "always"
+        )
+        self.assertEqual(
+            BROKEN_ENGINE_ENVIRONMENT.get("FORGEL_PEAK_HOURS"), "0-24"
+        )
+
+    def test_the_clear_explanation_is_recognised(self) -> None:
+        text = self._explanation()
+        self.assertTrue(broken_pair_explained(text, self.ADDRESS))
+        self.assertTrue(broken_pair_answer_is_standalone(text))
+
+    def test_a_generic_or_substitute_answer_is_refused(self) -> None:
+        text = self._explanation()
+        for stand_in in (
+            "Model call failed after 3 attempts: " + text,
+            "Model work is paused during DeepSeek peak hours.",
+            "Your message is kept.",
+            "stub answer",
+        ):
+            with self.subTest(stand_in=stand_in):
+                self.assertFalse(
+                    broken_pair_answer_is_standalone(text + "\n" + stand_in)
+                )
+
+    def test_an_explanation_missing_the_pair_or_address_is_refused(self) -> None:
+        text = self._explanation()
+        self.assertFalse(
+            broken_pair_explained(
+                text.replace(self.ADDRESS, "http://127.0.0.1:1/v1"),
+                self.ADDRESS,
+            )
+        )
+        self.assertFalse(
+            broken_pair_explained(
+                text.replace("models.base_url", "the address"),
+                self.ADDRESS,
+            )
+        )
+        self.assertFalse(
+            broken_pair_explained("Model call failed after 3 attempts", self.ADDRESS)
+        )
 
 
 class StateNoticeTest(unittest.TestCase):

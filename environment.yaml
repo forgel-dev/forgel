@@ -110,14 +110,19 @@
 # in the stored conversation or in the input history, an outside environment
 # value shown as the effective source with precedence over a stored value, the
 # stored value shown again once that outside value is gone, and a reset to
-# default in the engine's own state; and `broken_key_endpoint`, which configures
-# from the client a model key and a locally reachable model service address that
-# really answers the engine's model request and refuses the presented credential,
-# with the engine's own state holding both and counting as configured,
-# proving from that real failing call that the owner sees the clear explanation
-# that the key and address pair does not work and that one of the two is
-# specified incorrectly, and that the session stays usable. Both scenarios are
-# selected by name like every other scenario of the gate. So are `settings_panel`,
+# default in the engine's own state; and `broken_key_endpoint`, which runs its
+# own engine daemon with its runtime environment pinned to the provider path and
+# to no pause holding model work, configures from the client a model key and a
+# locally reachable model service stand-in that answers only as the external
+# service does and refuses the presented credential, with the engine's own state
+# holding both and counting as configured, and proves from that real failing
+# call that the request reached the address presenting the configured key and
+# was refused, that the refusal reached the engine, that the owner sees the
+# clear explanation naming the key, the address and the refusal with no generic,
+# deferred, queued or substitute answer, that a following action in the same
+# session still works, and that the configured key appears in no terminal screen
+# and no recorded observation. Both scenarios are selected by name like every
+# other scenario of the gate. So are `settings_panel`,
 # which opens the installed client's configuration panel in its real terminal
 # session against a really running engine from freshly reset state and proves
 # that the panel presents the engine's settings grouped as the engine groups
