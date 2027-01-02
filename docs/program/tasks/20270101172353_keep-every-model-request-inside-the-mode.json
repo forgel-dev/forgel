@@ -151,7 +151,7 @@
     "files": [],
     "diff": ""
   },
-  "status": "running",
+  "status": "done",
   "state_history": [
     {
       "status": "pending",
@@ -188,11 +188,15 @@
     {
       "status": "running",
       "at": "2027-01-02T00:28:05+00:00"
+    },
+    {
+      "status": "done",
+      "at": "2027-01-02T00:34:47+00:00"
     }
   ],
   "created_at": "2027-01-01T17:23:53+00:00",
   "started_at": "2027-01-01T22:49:46+00:00",
-  "finished_at": "2027-01-02T00:28:04+00:00",
+  "finished_at": "2027-01-02T00:34:47+00:00",
   "result": {
     "summary": "Addressed every review defect in the context-window fitting work.\n\n- Project-configured window: `project_model_name` now carries the project's control path (a `str` subclass) so every role's request resolves the project's `models.context_window` without changing call signatures; `_request_window` uses that path, falls back to the daemon project slot, and keeps the engine home/env window. The watchdog judge clients now also receive the project's model and keep the home. New checks prove a project with a smaller configured window condenses both a direct client request and the requirements writer's request.\n- Persistent bounded store: condensed material is written in full to `<engine home>/condensed/<key>.txt` with a header and read page by page from disk on cache miss; only a bounded in-memory cache of small recent items remains. New checks prove condensed text survives a cleared cache (process restart), the cache stays bounded, and the tail page is read exactly.\n- Every role can read condensed material: `context_page` is now declared and dispatched by the planner correction, selection, release prerelease finalizer, question helper, liveness judge (native and text), both verdict gates, the release-train reviewer subagent (native and text), the planner protocol gates, and the project-agent helper calls; tests assert these declarations and exercise the judge's page read.\n- Carry-over summary: long records are summarised at request build time, the stated page count is computed from the actual stored text (headers included), and docs/agent-context.md now matches the delivered behaviour, including short records shown as recorded.\n- Coding-agent handoff prompt is its own message so condensing never cuts the handoff notice's start; the control e2e responder detects the first handoff turn by its prompt message instead.\n\nTests run and green: the task test command (131 tests), plus affected role suites (model, specs, agent, controller, product, task review, release train, watchdog, verdict gate, dependencies, selection, prerelease, protocol, chat, live, daemon, session context, e2e unit suite, and others). No duration/time budget, retry limit or retry counter was added; no test was removed or weakened.",
     "files_changed": [
@@ -1136,6 +1140,15 @@
         "tag": "v0.27.0-alpha.10"
       },
       "status": "pushed"
+    },
+    "push": {
+      "status": "pushed",
+      "repo": "main",
+      "branch": "main",
+      "detail": "",
+      "control": null,
+      "attempts": 1,
+      "next_at": ""
     }
   }
 }
